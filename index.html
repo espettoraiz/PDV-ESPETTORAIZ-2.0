@@ -1142,6 +1142,7 @@
     const STORAGE_KEYS = {
       STORE_NAME: 'burgerpdv_store_name_v1',
       MENU: 'burgerpdv_menu_v1',
+      MENU_CUSTOMIZED: 'burgerpdv_menu_customized_v1',
       ORDERS: 'burgerpdv_orders_v1',
       SALES: 'burgerpdv_sales_v1',
       ADMIN_PASS: 'burgerpdv_admin_pass_v1',
@@ -1247,6 +1248,7 @@
     const state = {
       storeName: safeStorageGet(STORAGE_KEYS.STORE_NAME) || 'BurgerPDV',
       menu: parseJsonSafe(safeStorageGet(STORAGE_KEYS.MENU), [...DEFAULT_MENU]),
+      menuCustomized: safeStorageGet(STORAGE_KEYS.MENU_CUSTOMIZED) === '1',
       activeOrders: parseJsonSafe(safeStorageGet(STORAGE_KEYS.ORDERS), {}),
       salesHistory: parseJsonSafe(safeStorageGet(STORAGE_KEYS.SALES), generateSeedSales()),
       adminPassword: safeStorageGet(STORAGE_KEYS.ADMIN_PASS) || '1234',
@@ -1278,6 +1280,7 @@
     function persistState() {
       safeStorageSet(STORAGE_KEYS.STORE_NAME, state.storeName);
       safeStorageSet(STORAGE_KEYS.MENU, JSON.stringify(state.menu));
+      safeStorageSet(STORAGE_KEYS.MENU_CUSTOMIZED, state.menuCustomized ? '1' : '0');
       safeStorageSet(STORAGE_KEYS.ORDERS, JSON.stringify(state.activeOrders));
       safeStorageSet(STORAGE_KEYS.SALES, JSON.stringify(state.salesHistory));
       safeStorageSet(STORAGE_KEYS.ADMIN_PASS, state.adminPassword);
@@ -1294,17 +1297,25 @@
       return '🍽️';
     }
 
-    async function cloudSavePin(newPin) {
-      if (!supabaseClient) return false;
+    // Envia ou atualiza um ou mais itens do cardápio na tabela menu_items do Supabase
+    async function cloudUpsertMenuItems(itemsList) {
+      if (!supabaseClient || !Array.isArray(itemsList) || itemsList.length === 0) return false;
       try {
+        const rows = itemsList.map(item => ({
+          id: String(item.id),
+          name: String(item.name || '').trim(),
+          price: Number(item.price) || 0,
+          category: String(item.category || 'Hambúrgueres'),
+          description: String(item.desc || '')
+        }));
         const { error } = await supabaseClient
-          .from('app_settings')
-          .upsert({ id: 1, pin_code: String(newPin), updated_at: new Date().toISOString() }, { onConflict: 'id' });
+          .from('menu_items')
+          .upsert(rows, { onConflict: 'id' });
         if (error) throw error;
         updateCloudSyncBadge(true);
         return true;
       } catch (err) {
-        console.warn('Erro ao salvar PIN no Supabase:', err);
+        console.warn('Erro ao salvar itens do cardápio no Supabase:', err);
         updateCloudSyncBadge(false);
         return false;
       }
@@ -1565,9 +1576,15 @@
 
         if (!menuRes.error && Array.isArray(menuRes.data)) {
           if (menuRes.data.length === 0) {
-            await cloudUpsertMenuItems(state.menu);
+            // Só popula o cardápio padrão na primeira inicialização real (nunca após o usuário esvaziar/criar itens)
+            if (!state.menuCustomized && state.menu.length === 0) {
+              state.menu = [...DEFAULT_MENU];
+              await cloudUpsertMenuItems(state.menu);
+            } else if (state.menu.length > 0) {
+              await cloudUpsertMenuItems(state.menu);
+            }
           } else {
-            state.menu = menuRes.data.map(row => ({
+            const cloudMenu = menuRes.data.map(row => ({
               id: row.id,
               name: row.name,
               price: Number(row.price) || 0,
@@ -1575,6 +1592,20 @@
               icon: inferIconForCategory(row.category),
               desc: row.description || ''
             }));
+
+            // Garante que itens recém-criados localmente sem confirmação de nuvem não sumam ao sincronizar
+            if (state.menuCustomized && state.menu.length > 0) {
+              const cloudIds = new Set(cloudMenu.map(c => String(c.id)));
+              const localOnly = state.menu.filter(localItem => !cloudIds.has(String(localItem.id)));
+              if (localOnly.length > 0) {
+                await cloudUpsertMenuItems(localOnly);
+                state.menu = [...cloudMenu, ...localOnly];
+              } else {
+                state.menu = cloudMenu;
+              }
+            } else {
+              state.menu = cloudMenu;
+            }
           }
         }
 
@@ -2801,6 +2832,7 @@
       };
 
       state.menu.push(newProduct);
+      state.menuCustomized = true;
 
       persistState();
       cloudUpsertMenuItems([newProduct]);
@@ -2819,6 +2851,7 @@
         `Deseja remover "${prod.name}" do cardápio?`,
         () => {
           state.menu = state.menu.filter(p => p.id !== productId);
+          state.menuCustomized = true;
           persistState();
           cloudDeleteMenuItem(productId);
           renderMenuView();
