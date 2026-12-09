@@ -4,8 +4,9 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BurgerPDV - Gestão de Comandas e Delivery</title>
-  <!-- Carrega o Tailwind CSS via CDN para estilização responsiva em tema escuro e laranja -->
+  <!-- Carrega o Tailwind CSS via CDN e o SDK oficial do Supabase v2 -->
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
@@ -59,8 +60,7 @@
       background: #475569;
     }
 
-    /* Regras de impressão térmica: remove margens de página, esconde blocos externos com display:none !important
-       e mantém apenas o cupom visível em preto sobre branco para evitar folhas em branco ou quebras extras */
+    /* Regras de impressão térmica para 58mm e 80mm */
     @media print {
       @page {
         margin: 0;
@@ -177,7 +177,6 @@
         font-size: 16px !important;
         font-weight: 900 !important;
       }
-      /* Oculta preços e totais na Via Cozinha; esconde avisos exclusivos da cozinha na Via Balcão */
       #print-area.via-cozinha .price-col,
       #print-area.via-cozinha .via-balcao-only {
         display: none !important;
@@ -234,7 +233,7 @@
           </div>
           <p id="entry-pin-change-feedback" class="text-xs font-semibold"></p>
           <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
-            Salvar Novo PIN de Entrada
+            Salvar Novo PIN na Nuvem
           </button>
         </form>
       </div>
@@ -245,15 +244,21 @@
     <!-- Cabeçalho Superior -->
     <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-6 py-3">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <!-- Marca -->
+        <!-- Marca e Indicador de Sincronização Supabase -->
         <div class="flex items-center gap-2.5">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-amber-600 flex items-center justify-center text-xl shadow-lg shadow-brand-600/20">
             🍔
           </div>
           <div>
-            <h1 class="text-base sm:text-lg font-black tracking-tight text-white leading-none">
-              Burger<span class="text-brand-400">PDV</span>
-            </h1>
+            <div class="flex items-center gap-2">
+              <h1 class="text-base sm:text-lg font-black tracking-tight text-white leading-none">
+                Burger<span class="text-brand-400">PDV</span>
+              </h1>
+              <button type="button" id="cloud-sync-pill" onclick="syncFromSupabase(true)" title="Clique para sincronizar agora com o banco Supabase" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition">
+                <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+                <span id="cloud-sync-label">Conectando nuvem...</span>
+              </button>
+            </div>
             <p class="text-[11px] text-slate-400 mt-0.5">Comandas, Espetinhos, Porções & Delivery</p>
           </div>
         </div>
@@ -585,13 +590,19 @@
               <button type="button" id="period-btn-month" onclick="setAdminPeriod('month')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
                 📆 Mês Atual
               </button>
+              <button type="button" id="period-btn-all" onclick="setAdminPeriod('all')" class="px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold transition">
+                🗂️ Todos
+              </button>
+              <button type="button" onclick="exportSalesCSV()" class="ml-auto px-3.5 py-2 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/30 border border-emerald-500/40 text-emerald-300 text-xs sm:text-sm font-bold transition">
+                📥 Exportar CSV / Excel
+              </button>
             </div>
           </div>
 
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
-              <div class="text-xs font-semibold text-slate-400">Faturamento Total</div>
-              <div id="kpi-total-sales" class="text-2xl font-black text-emerald-400 font-mono mt-1">R$ 0,00</div>
+              <div class="text-xs font-semibold text-slate-400">Faturamento do Período</div>
+              <div id="kpi-total-sales" class="text-2xl font-black font-mono text-emerald-400 mt-1">R$ 0,00</div>
             </div>
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
               <div class="text-xs font-semibold text-slate-400">Pedidos Fechados</div>
@@ -599,11 +610,11 @@
             </div>
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
               <div class="text-xs font-semibold text-slate-400">Ticket Médio</div>
-              <div id="kpi-avg-ticket" class="text-2xl font-black text-amber-400 font-mono mt-1">R$ 0,00</div>
+              <div id="kpi-avg-ticket" class="text-2xl font-black font-mono text-brand-400 mt-1">R$ 0,00</div>
             </div>
             <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
               <div class="text-xs font-semibold text-slate-400">Item Mais Vendido</div>
-              <div id="kpi-top-item" class="text-base font-extrabold text-brand-300 mt-1 truncate">—</div>
+              <div id="kpi-top-item" class="text-base font-extrabold text-amber-300 mt-2 truncate">—</div>
             </div>
           </div>
 
@@ -615,35 +626,65 @@
               </div>
 
               <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-                <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Por Canal (Mesa/Comanda vs Delivery)</h3>
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Por Canal de Atendimento</h3>
                 <div id="channel-breakdown-list" class="space-y-2.5"></div>
               </div>
             </div>
 
-            <div class="lg:col-span-7 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3 self-start">
-              <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Alterar Senha do Administrador</h3>
-              <p class="text-xs text-slate-400">Por segurança, informe a <strong>senha atual (antiga)</strong> para cadastrar uma nova senha.</p>
+            <div class="lg:col-span-7 space-y-4 self-start">
+              <!-- Alterar PIN de Entrada (Sincronizado na Nuvem) -->
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">Alterar PIN de Entrada do Aplicativo (Nuvem)</h3>
+                <p class="text-xs text-slate-400">Exige o <strong>PIN atual (antigo)</strong> para cadastrar um novo PIN de desbloqueio em todos os aparelhos.</p>
 
-              <form onsubmit="changeAdminPassword(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
-                <div>
-                  <label for="old-admin-pass" class="block text-xs font-semibold text-slate-300 mb-1">Senha Atual (Antiga)</label>
-                  <input type="password" id="old-admin-pass" required placeholder="Senha antiga" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm" />
-                </div>
-                <div>
-                  <label for="new-admin-pass" class="block text-xs font-semibold text-slate-300 mb-1">Nova Senha (mín. 4)</label>
-                  <input type="password" id="new-admin-pass" required minlength="4" placeholder="Nova senha" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm" />
-                </div>
-                <div>
-                  <label for="confirm-admin-pass" class="block text-xs font-semibold text-slate-300 mb-1">Confirmar Nova Senha</label>
-                  <input type="password" id="confirm-admin-pass" required minlength="4" placeholder="Repita a nova senha" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm" />
-                </div>
-                <div class="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
-                  <p id="password-change-feedback" class="text-xs font-semibold"></p>
-                  <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-bold transition">
-                    🔑 Salvar Nova Senha
-                  </button>
-                </div>
-              </form>
+                <form onsubmit="changeAdminEntryPin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div>
+                    <label for="admin-old-entry-pin" class="block text-xs font-semibold text-slate-300 mb-1">PIN Atual (Antigo)</label>
+                    <input type="password" id="admin-old-entry-pin" inputmode="numeric" required placeholder="PIN antigo" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label for="admin-new-entry-pin" class="block text-xs font-semibold text-slate-300 mb-1">Novo PIN (mín. 4)</label>
+                    <input type="password" id="admin-new-entry-pin" inputmode="numeric" required minlength="4" placeholder="Novo PIN" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm font-mono" />
+                  </div>
+                  <div>
+                    <label for="admin-confirm-entry-pin" class="block text-xs font-semibold text-slate-300 mb-1">Confirmar Novo PIN</label>
+                    <input type="password" id="admin-confirm-entry-pin" inputmode="numeric" required minlength="4" placeholder="Repita o PIN" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm font-mono" />
+                  </div>
+                  <div class="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                    <p id="admin-entry-pin-feedback" class="text-xs font-semibold"></p>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold transition">
+                      🔐 Atualizar PIN de Entrada
+                    </button>
+                  </div>
+                </form>
+              </div>
+
+              <!-- Alterar Senha do Painel Admin -->
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Alterar Senha do Administrador</h3>
+                <p class="text-xs text-slate-400">Por segurança, informe a <strong>senha atual (antiga)</strong> para cadastrar uma nova senha deste painel.</p>
+
+                <form onsubmit="changeAdminPassword(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
+                  <div>
+                    <label for="old-admin-pass" class="block text-xs font-semibold text-slate-300 mb-1">Senha Atual (Antiga)</label>
+                    <input type="password" id="old-admin-pass" required placeholder="Senha antiga" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm" />
+                  </div>
+                  <div>
+                    <label for="new-admin-pass" class="block text-xs font-semibold text-slate-300 mb-1">Nova Senha (mín. 4)</label>
+                    <input type="password" id="new-admin-pass" required minlength="4" placeholder="Nova senha" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm" />
+                  </div>
+                  <div>
+                    <label for="confirm-admin-pass" class="block text-xs font-semibold text-slate-300 mb-1">Confirmar Nova Senha</label>
+                    <input type="password" id="confirm-admin-pass" required minlength="4" placeholder="Repita a nova senha" class="w-full px-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs sm:text-sm" />
+                  </div>
+                  <div class="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+                    <p id="password-change-feedback" class="text-xs font-semibold"></p>
+                    <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-bold transition">
+                      🔑 Salvar Nova Senha
+                    </button>
+                  </div>
+                </form>
+              </div>
             </div>
           </div>
 
@@ -1038,52 +1079,73 @@
   </div>
 
   <script>
+    // ==================== CONFIGURAÇÃO DO BANCO DE DADOS SUPABASE ====================
+    const SUPABASE_URL = 'https://nfthtywykaujilgxglcq.supabase.co';
+    const SUPABASE_PUBLISHABLE_KEY = 'sb_publishable_Hjsy4pe1H53UtOSgih4O7g_pINUwK_Q';
+    let supabaseClient = null;
+    let isCloudConnected = false;
+    let realtimeChannel = null;
+    let webSocketBlockedInSandbox = false;
+
+    try {
+      if (window.supabase && typeof window.supabase.createClient === 'function') {
+        supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY, {
+          realtime: {
+            params: { eventsPerSecond: 5 }
+          }
+        });
+      }
+    } catch (err) {
+      console.warn('Falha ao inicializar cliente Supabase:', err);
+    }
+
+    function updateCloudSyncBadge(connected, customLabel = null) {
+      isCloudConnected = Boolean(connected);
+      const pill = document.getElementById('cloud-sync-pill');
+      const dot = document.getElementById('cloud-sync-dot');
+      const label = document.getElementById('cloud-sync-label');
+      if (!pill || !dot || !label) return;
+
+      if (isCloudConnected) {
+        pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        label.textContent = customLabel || 'Nuvem Conectada • Sincronizado';
+      } else {
+        pill.className = 'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition';
+        dot.className = 'w-2 h-2 rounded-full bg-amber-400';
+        label.textContent = customLabel || 'Cache Local (Clique p/ Sincronizar)';
+      }
+    }
+
     // ==================== CAMADA SEGURA DE ARMAZENAMENTO COM FALLBACK EM MEMÓRIA ====================
     const memoryStorage = {};
 
     function safeStorageGet(key) {
       try {
-        if (window && window.localStorage) {
+        if (window.localStorage) {
           return window.localStorage.getItem(key);
         }
-      } catch (err) {
-        console.warn('localStorage indisponível para leitura, usando memória:', err);
-      }
+      } catch (_) {}
       return Object.prototype.hasOwnProperty.call(memoryStorage, key) ? memoryStorage[key] : null;
     }
 
     function safeStorageSet(key, value) {
       try {
-        if (window && window.localStorage) {
-          window.localStorage.setItem(key, value);
+        if (window.localStorage) {
+          window.localStorage.setItem(key, String(value));
           return;
         }
-      } catch (err) {
-        console.warn('localStorage indisponível para escrita, usando memória:', err);
-      }
-      memoryStorage[key] = value;
+      } catch (_) {}
+      memoryStorage[key] = String(value);
     }
 
-    function safeParseJSON(raw, fallback) {
-      try {
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        return parsed !== null && typeof parsed === 'object' ? parsed : fallback;
-      } catch (err) {
-        console.warn('JSON inválido encontrado, usando fallback:', err);
-        return fallback;
-      }
-    }
-
-    // ==================== CONSTANTES E CARDÁPIO PADRÃO ====================
     const STORAGE_KEYS = {
-      STORE_NAME: 'burgerpdv_store_name_v2',
-      MENU: 'burgerpdv_menu_v3',
-      ORDERS: 'burgerpdv_active_orders_v3',
-      SALES: 'burgerpdv_sales_history_v4',
-      ADMIN_PASS: 'burgerpdv_admin_pass_v2',
-      ENTRY_PIN: 'burgerpdv_entry_pin_v1',
-      SALES_SEEDED: 'burgerpdv_sales_seeded_v4'
+      STORE_NAME: 'burgerpdv_store_name_v1',
+      MENU: 'burgerpdv_menu_v1',
+      ORDERS: 'burgerpdv_orders_v1',
+      SALES: 'burgerpdv_sales_v1',
+      ADMIN_PASS: 'burgerpdv_admin_pass_v1',
+      ENTRY_PIN: 'burgerpdv_entry_pin_v1'
     };
 
     const CATEGORIES = [
@@ -1097,181 +1159,108 @@
 
     const QUICK_OBSERVATIONS = [
       'Sem cebola',
-      'Sem salada',
-      'Carne ao ponto',
-      'Molho à parte',
+      'Sem picles',
+      'Ao ponto',
       'Bem passado',
-      'Sem sal grosso',
-      'Com farofa/vinagrete',
-      'Sem queijo',
-      'Caprichar no molho'
+      'Mal passado',
+      'Molho à parte',
+      'Sem gelo',
+      'Caprichar no cheddar'
     ];
 
     const DEFAULT_MENU = [
-      { id: 'hb1', name: 'X-Burger Clássico', price: 24.00, category: 'Hambúrgueres', icon: '🍔', desc: 'Pão brioche, hambúrguer 160g, queijo prato e maionese especial.' },
-      { id: 'hb2', name: 'X-Salada Artesanal', price: 27.00, category: 'Hambúrgueres', icon: '🍔', desc: 'Pão brioche, blend 160g, queijo, alface americana, tomate e molho da casa.' },
-      { id: 'hb3', name: 'Smash Duplo Bacon', price: 33.00, category: 'Hambúrgueres', icon: '🍔', desc: 'Dois smash burgers 90g, cheddar cremoso, bacon crocante e cebola caramelizada.' },
-      { id: 'hb4', name: 'House Burger Cheddar', price: 31.00, category: 'Hambúrgueres', icon: '🍔', desc: 'Pão australiano, blend bovino 180g, duplo cheddar e molho barbecue.' },
-
-      { id: 'esp1', name: 'Espetinho de Picanha', price: 16.00, category: 'Espetinho', icon: '🍢', desc: 'Corte nobre de picanha assado na brasa com sal grosso.' },
-      { id: 'esp2', name: 'Espetinho de Contrafilé', price: 13.00, category: 'Espetinho', icon: '🍢', desc: 'Cubos suculentos de contrafilé grelhados na brasa.' },
-      { id: 'esp3', name: 'Espetinho de Frango com Bacon', price: 12.00, category: 'Espetinho', icon: '🍢', desc: 'Cubos de frango temperados envolvidos em fatias de bacon.' },
-      { id: 'esp4', name: 'Espetinho de Linguiça Toscana', price: 11.00, category: 'Espetinho', icon: '🍢', desc: 'Linguiça toscana artesanal assada no ponto na brasa.' },
-      { id: 'esp5', name: 'Espetinho de Coração', price: 11.50, category: 'Espetinho', icon: '🍢', desc: 'Coração de frango temperado e grelhado na brasa.' },
-      { id: 'esp6', name: 'Espetinho Misto', price: 14.50, category: 'Espetinho', icon: '🍢', desc: 'Combinação de carne bovina, frango e linguiça na brasa.' },
-
-      { id: 'por1', name: 'Batata Frita Completa', price: 28.00, category: 'Porções', icon: '🍟', desc: 'Porção generosa de batatas fritas crocantes com queijo ralado e orégano.' },
-      { id: 'por2', name: 'Batata com Cheddar e Bacon', price: 35.00, category: 'Porções', icon: '🍟', desc: 'Batatas fritas douradas cobertas com creme de cheddar e cubos de bacon.' },
-      { id: 'por3', name: 'Calabresa Acebolada', price: 36.00, category: 'Porções', icon: '🍖', desc: 'Linguiça calabresa fatiada na chapa com cebolas douradas.' },
-      { id: 'por4', name: 'Mandioca Frita', price: 25.00, category: 'Porções', icon: '🍟', desc: 'Mandioca macia por dentro e crocante por fora, servida bem quente.' },
-      { id: 'por5', name: 'Iscas de Frango Crocantes', price: 32.00, category: 'Porções', icon: '🍗', desc: 'Tiras de peito de frango empanadas crocantes com molho especial.' },
-
-      { id: 'sal1', name: 'Salada Caesar & Frango', price: 22.00, category: 'Saladas & Acompanhamentos', icon: '🥗', desc: 'Alface romana, tiras de frango grelhado, croutons, parmesão e molho Caesar.' },
-      { id: 'sal2', name: 'Salada Fresca da Casa', price: 18.00, category: 'Saladas & Acompanhamentos', icon: '🥗', desc: 'Mix de folhas verdes, tomate, pepino, cenoura ralada e azeite/limão.' },
-
-      { id: 'beb1', name: 'Refrigerante Lata 350ml', price: 6.50, category: 'Bebidas', icon: '🥤', desc: 'Coca-Cola, Guaraná Antarctica, Sprite ou Fanta.' },
-      { id: 'beb2', name: 'Suco Natural Laranja 500ml', price: 10.50, category: 'Bebidas', icon: '🥤', desc: 'Suco de laranja natural espremido na hora.' },
-      { id: 'beb3', name: 'Água Mineral sem Gás 500ml', price: 4.50, category: 'Bebidas', icon: '🥤', desc: 'Água mineral gelada.' }
+      { id: 'prod-1', name: 'X-Burger Clássico', price: 22.00, category: 'Hambúrgueres', icon: '🍔', desc: 'Pão brioche, blend 150g, queijo prato e maionese da casa.' },
+      { id: 'prod-2', name: 'X-Bacon Smash', price: 27.50, category: 'Hambúrgueres', icon: '🍔', desc: 'Dois smash burgers 100g, cheddar duplo e bacon crocante.' },
+      { id: 'prod-3', name: 'Espetinho de Carne', price: 14.00, category: 'Espetinho', icon: '🍢', desc: 'Corte bovino macio assado na brasa com farofa.' },
+      { id: 'prod-4', name: 'Espetinho de Frango com Bacon', price: 14.50, category: 'Espetinho', icon: '🍢', desc: 'Cubos de frango temperados envolvidos em bacon.' },
+      { id: 'prod-5', name: 'Porção Batata Frita', price: 22.00, category: 'Porções', icon: '🍟', desc: 'Batatas crocantes sequinhas (400g).' },
+      { id: 'prod-6', name: 'Porção Calabresa Acebolada', price: 28.00, category: 'Porções', icon: '🍖', desc: 'Calabresa fatiada na chapa com cebola roxa.' },
+      { id: 'prod-7', name: 'Salada Caesar da Casa', price: 18.00, category: 'Saladas & Acompanhamentos', icon: '🥗', desc: 'Alface americana, croutons, parmesão e molho leve.' },
+      { id: 'prod-8', name: 'Refrigerante Lata 350ml', price: 6.00, category: 'Bebidas', icon: '🥤', desc: 'Coca-Cola, Guaraná ou Soda bem gelados.' }
     ];
 
-    function buildRelativeISO(daysAgo, hoursAgo = 1) {
-      const d = new Date();
-      d.setDate(d.getDate() - daysAgo);
-      d.setHours(Math.max(8, d.getHours() - hoursAgo), 15, 0, 0);
-      return d.toISOString();
-    }
-
     function generateSeedSales() {
+      const now = new Date();
+      const todayIso = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 12, 15, 0).toISOString();
+      const threeDaysAgoIso = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 3), 19, 40, 0).toISOString();
+      const tenDaysAgoIso = new Date(now.getFullYear(), now.getMonth(), Math.max(1, now.getDate() - 10), 20, 10, 0).toISOString();
+
       return [
         {
-          id: 'seed-day-1',
-          timestamp: buildRelativeISO(0, 1),
+          id: 'seed-sale-1',
+          timestamp: todayIso,
           channel: 'Mesa/Comanda',
-          origin: 'Mesa 03',
-          customerName: 'Rafael Almeida',
+          origin: 'Mesa 02',
+          customerName: 'Lucas Almeida',
           items: [
-            { name: 'Smash Duplo Bacon', qty: 1, price: 33.00 },
-            { name: 'Espetinho de Picanha', qty: 2, price: 16.00 },
-            { name: 'Batata com Cheddar e Bacon', qty: 1, price: 35.00 }
+            { name: 'X-Bacon Smash', qty: 2, price: 27.50 },
+            { name: 'Refrigerante Lata 350ml', qty: 2, price: 6.00 }
           ],
           paymentMethod: 'PIX',
-          total: 100.00
+          total: 67.00,
+          amountPaid: 67.00,
+          changeAmount: 0
         },
         {
-          id: 'seed-day-2',
-          timestamp: buildRelativeISO(0, 2),
+          id: 'seed-sale-2',
+          timestamp: threeDaysAgoIso,
           channel: 'Delivery',
           origin: 'Delivery',
-          customerName: 'Camila Ferreira',
+          customerName: 'Fernanda Costa',
           items: [
-            { name: 'X-Salada Artesanal', qty: 2, price: 27.00 },
-            { name: 'Iscas de Frango Crocantes', qty: 1, price: 32.00 }
+            { name: 'Espetinho de Carne', qty: 3, price: 14.00 },
+            { name: 'Porção Batata Frita', qty: 1, price: 22.00 }
           ],
           paymentMethod: 'Cartão',
-          total: 86.00
+          total: 64.00,
+          amountPaid: 64.00,
+          changeAmount: 0
         },
         {
-          id: 'seed-week-1',
-          timestamp: buildRelativeISO(2, 3),
+          id: 'seed-sale-3',
+          timestamp: tenDaysAgoIso,
           channel: 'Mesa/Comanda',
-          origin: 'Mesa 08',
-          customerName: 'Lucas Martins',
+          origin: 'Mesa 05',
+          customerName: 'Rafael Santos',
           items: [
-            { name: 'Espetinho de Contrafilé', qty: 3, price: 13.00 },
-            { name: 'Calabresa Acebolada', qty: 1, price: 36.00 }
+            { name: 'Porção Calabresa Acebolada', qty: 1, price: 28.00 },
+            { name: 'Salada Caesar da Casa', qty: 1, price: 18.00 }
           ],
           paymentMethod: 'Dinheiro',
-          total: 75.00
-        },
-        {
-          id: 'seed-week-2',
-          timestamp: buildRelativeISO(4, 2),
-          channel: 'Delivery',
-          origin: 'Delivery',
-          customerName: 'Patrícia Gomes',
-          items: [
-            { name: 'Smash Duplo Bacon', qty: 2, price: 33.00 },
-            { name: 'Batata Frita Completa', qty: 1, price: 28.00 },
-            { name: 'Suco Natural Laranja 500ml', qty: 2, price: 10.50 }
-          ],
-          paymentMethod: 'PIX',
-          total: 115.00
-        },
-        {
-          id: 'seed-month-1',
-          timestamp: buildRelativeISO(10, 4),
-          channel: 'Mesa/Comanda',
-          origin: 'Mesa 12',
-          customerName: 'Bruno Costa',
-          items: [
-            { name: 'X-Burger Clássico', qty: 2, price: 24.00 },
-            { name: 'Mandioca Frita', qty: 1, price: 25.00 }
-          ],
-          paymentMethod: 'Cartão',
-          total: 73.00
-        },
-        {
-          id: 'seed-month-2',
-          timestamp: buildRelativeISO(15, 2),
-          channel: 'Delivery',
-          origin: 'Delivery',
-          customerName: 'Juliana Ribeiro',
-          items: [
-            { name: 'Smash Duplo Bacon', qty: 1, price: 33.00 },
-            { name: 'Salada Caesar & Frango', qty: 1, price: 22.00 },
-            { name: 'Refrigerante Lata 350ml', qty: 1, price: 6.50 }
-          ],
-          paymentMethod: 'PIX',
-          total: 61.50
+          total: 46.00,
+          amountPaid: 50.00,
+          changeAmount: 4.00
         }
       ];
     }
 
-    function loadMenuSafely() {
-      const saved = safeParseJSON(safeStorageGet(STORAGE_KEYS.MENU), null);
-      if (!Array.isArray(saved) || saved.length === 0) {
-        return [...DEFAULT_MENU];
+    function parseJsonSafe(raw, fallback) {
+      if (!raw) return fallback;
+      try {
+        const parsed = JSON.parse(raw);
+        return parsed !== null && parsed !== undefined ? parsed : fallback;
+      } catch (_) {
+        return fallback;
       }
-      const existingNames = new Set(saved.map(item => String(item && item.name || '').toLowerCase()));
-      const merged = [...saved];
-      for (const reqItem of DEFAULT_MENU) {
-        if (!existingNames.has(reqItem.name.toLowerCase())) {
-          merged.push(reqItem);
-        }
-      }
-      return merged;
     }
 
-    function loadSalesSafely() {
-      const seededFlag = safeStorageGet(STORAGE_KEYS.SALES_SEEDED);
-      const saved = safeParseJSON(safeStorageGet(STORAGE_KEYS.SALES), null);
-      if (!seededFlag && (!Array.isArray(saved) || saved.length === 0)) {
-        const seeded = generateSeedSales();
-        safeStorageSet(STORAGE_KEYS.SALES, JSON.stringify(seeded));
-        safeStorageSet(STORAGE_KEYS.SALES_SEEDED, '1');
-        return seeded;
-      }
-      return Array.isArray(saved) ? saved : [];
-    }
-
-    // ==================== ESTADO CENTRAL DA APLICAÇÃO ====================
-    let state = {
+    const state = {
       storeName: safeStorageGet(STORAGE_KEYS.STORE_NAME) || 'BurgerPDV',
-      menu: loadMenuSafely(),
-      activeOrders: safeParseJSON(safeStorageGet(STORAGE_KEYS.ORDERS), {}),
-      salesHistory: loadSalesSafely(),
+      menu: parseJsonSafe(safeStorageGet(STORAGE_KEYS.MENU), [...DEFAULT_MENU]),
+      activeOrders: parseJsonSafe(safeStorageGet(STORAGE_KEYS.ORDERS), {}),
+      salesHistory: parseJsonSafe(safeStorageGet(STORAGE_KEYS.SALES), generateSeedSales()),
       adminPassword: safeStorageGet(STORAGE_KEYS.ADMIN_PASS) || '1234',
       entryPin: safeStorageGet(STORAGE_KEYS.ENTRY_PIN) || '1234',
       isEntryUnlocked: false,
       isAdminUnlocked: false,
-      adminPeriod: 'day',
       currentTab: 'mesas',
       deviceMode: 'pc',
+      adminPeriod: 'day',
       selectedOrderId: null,
-      pendingTableId: null,
-      isNamedOrderMode: false,
       selectedOrderCategory: 'Todas',
       selectedMenuCategory: 'Todas',
+      pendingTableId: null,
+      isNamedOrderMode: false,
       customizingProduct: null,
       customizingQty: 1,
       selectedChips: new Set(),
@@ -1292,6 +1281,321 @@
       safeStorageSet(STORAGE_KEYS.SALES, JSON.stringify(state.salesHistory));
       safeStorageSet(STORAGE_KEYS.ADMIN_PASS, state.adminPassword);
       safeStorageSet(STORAGE_KEYS.ENTRY_PIN, state.entryPin);
+    }
+
+    // ==================== SINCRONIZAÇÃO COM SUPABASE (CLOUD-FIRST + REALTIME) ====================
+    function inferIconForCategory(category) {
+      if (category === 'Hambúrgueres') return '🍔';
+      if (category === 'Espetinho') return '🍢';
+      if (category === 'Porções') return '🍟';
+      if (category === 'Saladas & Acompanhamentos') return '🥗';
+      if (category === 'Bebidas') return '🥤';
+      return '🍽️';
+    }
+
+    async function cloudSavePin(newPin) {
+      if (!supabaseClient) return false;
+      try {
+        const { error } = await supabaseClient
+          .from('app_settings')
+          .upsert({ id: 1, pin_code: String(newPin), updated_at: new Date().toISOString() }, { onConflict: 'id' });
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+        return true;
+      } catch (err) {
+        console.warn('Erro ao salvar PIN no Supabase:', err);
+        updateCloudSyncBadge(false);
+        return false;
+      }
+    }
+
+    async function cloudUpsertMenuItems(itemsArray) {
+      if (!supabaseClient || !Array.isArray(itemsArray) || itemsArray.length === 0) return;
+      try {
+        const rows = itemsArray.map(item => ({
+          id: String(item.id),
+          name: String(item.name),
+          category: String(item.category || 'Hambúrgueres'),
+          price: Number(item.price) || 0,
+          description: String(item.desc || '')
+        }));
+        const { error } = await supabaseClient
+          .from('menu_items')
+          .upsert(rows, { onConflict: 'id' });
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+      } catch (err) {
+        console.warn('Erro ao sincronizar cardápio no Supabase:', err);
+        updateCloudSyncBadge(false);
+      }
+    }
+
+    async function cloudDeleteMenuItem(productId) {
+      if (!supabaseClient) return;
+      try {
+        const { error } = await supabaseClient
+          .from('menu_items')
+          .delete()
+          .eq('id', String(productId));
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+      } catch (err) {
+        console.warn('Erro ao excluir item do cardápio no Supabase:', err);
+        updateCloudSyncBadge(false);
+      }
+    }
+
+    async function cloudUpsertActiveOrder(order) {
+      if (!supabaseClient || !order) return;
+      try {
+        const payload = {
+          order_key: String(order.id),
+          type: String(order.type || 'table'),
+          label: String(order.label || ''),
+          customer_name: String(order.customerName || ''),
+          customer_phone: String(order.tag || ''),
+          customer_address: order.type === 'delivery'
+            ? JSON.stringify({ address: order.address || '', notes: order.deliveryNotes || '' })
+            : '',
+          items: Array.isArray(order.items) ? order.items : [],
+          updated_at: new Date().toISOString()
+        };
+        const { error } = await supabaseClient
+          .from('active_orders')
+          .upsert(payload, { onConflict: 'order_key' });
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+      } catch (err) {
+        console.warn('Erro ao salvar comanda aberta no Supabase:', err);
+        updateCloudSyncBadge(false);
+      }
+    }
+
+    async function cloudDeleteActiveOrder(orderId) {
+      if (!supabaseClient || !orderId) return;
+      try {
+        const { error } = await supabaseClient
+          .from('active_orders')
+          .delete()
+          .eq('order_key', String(orderId));
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+      } catch (err) {
+        console.warn('Erro ao remover comanda aberta no Supabase:', err);
+        updateCloudSyncBadge(false);
+      }
+    }
+
+    async function cloudInsertSale(saleRecord) {
+      if (!supabaseClient || !saleRecord) return;
+      try {
+        const row = {
+          id: String(saleRecord.id),
+          order_label: String(saleRecord.origin || 'Mesa'),
+          order_type: String(saleRecord.channel || 'Mesa/Comanda'),
+          customer_name: String(saleRecord.customerName || ''),
+          payment_method: String(saleRecord.paymentMethod || 'PIX'),
+          total: Number(saleRecord.total) || 0,
+          amount_paid: Number(saleRecord.amountPaid) || Number(saleRecord.total) || 0,
+          change_amount: Number(saleRecord.changeAmount) || 0,
+          items: Array.isArray(saleRecord.items) ? saleRecord.items : [],
+          closed_at: saleRecord.timestamp || new Date().toISOString()
+        };
+        const { error } = await supabaseClient
+          .from('sales_history')
+          .upsert(row, { onConflict: 'id' });
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+      } catch (err) {
+        console.warn('Erro ao gravar venda no Supabase:', err);
+        updateCloudSyncBadge(false);
+      }
+    }
+
+    async function cloudClearAllSales() {
+      if (!supabaseClient) return;
+      try {
+        const { error } = await supabaseClient
+          .from('sales_history')
+          .delete()
+          .neq('id', '__none__');
+        if (error) throw error;
+        updateCloudSyncBadge(true);
+      } catch (err) {
+        console.warn('Erro ao limpar histórico no Supabase:', err);
+        updateCloudSyncBadge(false);
+      }
+    }
+
+    function parseCloudActiveOrderRow(row) {
+      let address = '';
+      let deliveryNotes = '';
+      if (row.type === 'delivery' && row.customer_address) {
+        try {
+          const parsedAddr = JSON.parse(row.customer_address);
+          if (parsedAddr && typeof parsedAddr === 'object') {
+            address = parsedAddr.address || '';
+            deliveryNotes = parsedAddr.notes || '';
+          } else {
+            address = String(row.customer_address);
+          }
+        } catch (_) {
+          address = String(row.customer_address);
+        }
+      }
+
+      let tableNumber = null;
+      if (row.type === 'table' && String(row.order_key).startsWith('table-')) {
+        tableNumber = parseInt(String(row.order_key).replace('table-', ''), 10) || null;
+      }
+
+      return {
+        id: row.order_key,
+        type: row.type || 'table',
+        tableNumber,
+        tag: row.customer_phone || '',
+        label: row.label || row.order_key,
+        customerName: row.customer_name || 'Cliente',
+        address,
+        deliveryNotes,
+        items: Array.isArray(row.items) ? row.items : [],
+        createdAt: row.updated_at || new Date().toISOString()
+      };
+    }
+
+    function parseCloudSaleRow(row) {
+      return {
+        id: row.id,
+        timestamp: row.closed_at || new Date().toISOString(),
+        channel: row.order_type || 'Mesa/Comanda',
+        origin: row.order_label || 'Mesa',
+        customerName: row.customer_name || '',
+        items: Array.isArray(row.items) ? row.items : [],
+        paymentMethod: row.payment_method || 'PIX',
+        total: Number(row.total) || 0,
+        amountPaid: Number(row.amount_paid) || 0,
+        changeAmount: Number(row.change_amount) || 0
+      };
+    }
+
+    async function syncFromSupabase(manualClick = false) {
+      if (!supabaseClient) {
+        updateCloudSyncBadge(false);
+        return;
+      }
+
+      if (manualClick) {
+        updateCloudSyncBadge(false, 'Sincronizando...');
+      }
+
+      try {
+        const [settingsRes, menuRes, ordersRes, salesRes] = await Promise.all([
+          supabaseClient.from('app_settings').select('*').eq('id', 1).maybeSingle(),
+          supabaseClient.from('menu_items').select('*').order('created_at', { ascending: true }),
+          supabaseClient.from('active_orders').select('*'),
+          supabaseClient.from('sales_history').select('*').order('closed_at', { ascending: false })
+        ]);
+
+        if (settingsRes.error && menuRes.error && ordersRes.error && salesRes.error) {
+          throw settingsRes.error;
+        }
+
+        if (settingsRes.data && settingsRes.data.pin_code) {
+          state.entryPin = String(settingsRes.data.pin_code);
+        } else if (!settingsRes.error && !settingsRes.data) {
+          await cloudSavePin(state.entryPin);
+        }
+
+        if (!menuRes.error && Array.isArray(menuRes.data)) {
+          if (menuRes.data.length === 0) {
+            await cloudUpsertMenuItems(state.menu);
+          } else {
+            state.menu = menuRes.data.map(row => ({
+              id: row.id,
+              name: row.name,
+              price: Number(row.price) || 0,
+              category: row.category || 'Hambúrgueres',
+              icon: inferIconForCategory(row.category),
+              desc: row.description || ''
+            }));
+          }
+        }
+
+        if (!ordersRes.error && Array.isArray(ordersRes.data)) {
+          const cloudOrdersMap = {};
+          for (const row of ordersRes.data) {
+            cloudOrdersMap[row.order_key] = parseCloudActiveOrderRow(row);
+          }
+          state.activeOrders = cloudOrdersMap;
+          if (state.selectedOrderId && !state.activeOrders[state.selectedOrderId]) {
+            state.selectedOrderId = null;
+          }
+        }
+
+        if (!salesRes.error && Array.isArray(salesRes.data)) {
+          if (salesRes.data.length > 0) {
+            state.salesHistory = salesRes.data.map(parseCloudSaleRow);
+          }
+        }
+
+        persistState();
+        updateCloudSyncBadge(true);
+
+        if (state.currentTab === 'mesas') renderMesasView();
+        else if (state.currentTab === 'delivery') renderDeliveryView();
+        else if (state.currentTab === 'cardapio') renderMenuView();
+        else if (state.currentTab === 'admin') renderAdminView();
+
+        if (manualClick) {
+          showToast('Dados sincronizados com o banco Supabase!');
+        }
+      } catch (err) {
+        console.warn('Falha ao sincronizar com Supabase (usando cache local):', err);
+        updateCloudSyncBadge(false);
+        if (manualClick) {
+          showToast('Não foi possível conectar ao Supabase agora (verifique internet ou tabelas SQL).');
+        }
+      }
+    }
+
+    function setupSupabaseRealtime() {
+      if (!supabaseClient || realtimeChannel || webSocketBlockedInSandbox) return;
+
+      // Em ambientes sandbox/Canvas, WebSockets para domínios externos podem disparar SecurityError
+      const isSandboxHost = window.location.protocol === 'about:' ||
+        window.location.protocol === 'blob:' ||
+        window.location.hostname === '' ||
+        /googleusercontent|usercontent|canvas|webcontainer/i.test(window.location.hostname);
+
+      if (isSandboxHost) {
+        webSocketBlockedInSandbox = true;
+        return;
+      }
+
+      try {
+        realtimeChannel = supabaseClient
+          .channel('burgerpdv-realtime')
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'active_orders' }, () => {
+            syncFromSupabase(false);
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'sales_history' }, () => {
+            syncFromSupabase(false);
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'menu_items' }, () => {
+            syncFromSupabase(false);
+          })
+          .on('postgres_changes', { event: '*', schema: 'public', table: 'app_settings' }, () => {
+            syncFromSupabase(false);
+          })
+          .subscribe((status) => {
+            if (status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+              webSocketBlockedInSandbox = true;
+            }
+          });
+      } catch (err) {
+        webSocketBlockedInSandbox = true;
+        console.warn('Realtime WebSocket indisponível neste ambiente, usando sincronização REST:', err);
+      }
     }
 
     // ==================== BLOQUEIO E ALTERAÇÃO DO PIN DE ENTRADA ====================
@@ -1349,13 +1653,7 @@
       }
     }
 
-    function changeEntryPin(event) {
-      event.preventDefault();
-      const oldPin = document.getElementById('old-entry-pin').value.trim();
-      const newPin = document.getElementById('new-entry-pin').value.trim();
-      const confirmPin = document.getElementById('confirm-entry-pin').value.trim();
-      const feedbackEl = document.getElementById('entry-pin-change-feedback');
-
+    async function applyNewEntryPin(oldPin, newPin, confirmPin, feedbackEl, inputIds) {
       if (oldPin !== state.entryPin) {
         feedbackEl.className = 'text-xs font-semibold text-rose-400';
         feedbackEl.textContent = 'O PIN antigo está incorreto.';
@@ -1376,14 +1674,40 @@
 
       state.entryPin = newPin;
       persistState();
+      const savedCloud = await cloudSavePin(newPin);
 
-      document.getElementById('old-entry-pin').value = '';
-      document.getElementById('new-entry-pin').value = '';
-      document.getElementById('confirm-entry-pin').value = '';
+      for (const id of inputIds) {
+        const el = document.getElementById(id);
+        if (el) el.value = '';
+      }
 
       feedbackEl.className = 'text-xs font-semibold text-emerald-400';
-      feedbackEl.textContent = 'PIN de entrada atualizado com sucesso!';
-      showToast('PIN de entrada alterado');
+      feedbackEl.textContent = savedCloud
+        ? 'PIN de entrada atualizado e salvo na nuvem!'
+        : 'PIN de entrada atualizado localmente!';
+      showToast('PIN de entrada alterado com sucesso');
+    }
+
+    async function changeEntryPin(event) {
+      event.preventDefault();
+      await applyNewEntryPin(
+        document.getElementById('old-entry-pin').value.trim(),
+        document.getElementById('new-entry-pin').value.trim(),
+        document.getElementById('confirm-entry-pin').value.trim(),
+        document.getElementById('entry-pin-change-feedback'),
+        ['old-entry-pin', 'new-entry-pin', 'confirm-entry-pin']
+      );
+    }
+
+    async function changeAdminEntryPin(event) {
+      event.preventDefault();
+      await applyNewEntryPin(
+        document.getElementById('admin-old-entry-pin').value.trim(),
+        document.getElementById('admin-new-entry-pin').value.trim(),
+        document.getElementById('admin-confirm-entry-pin').value.trim(),
+        document.getElementById('admin-entry-pin-feedback'),
+        ['admin-old-entry-pin', 'admin-new-entry-pin', 'admin-confirm-entry-pin']
+      );
     }
 
     // ==================== FORMATAÇÃO E UTILITÁRIOS DE UI ====================
@@ -1674,6 +1998,7 @@
       state.activeOrders[orderId] = newOrder;
       state.selectedOrderId = orderId;
       persistState();
+      cloudUpsertActiveOrder(newOrder);
       closeModal('modal-open-table');
       renderMesasView();
       showToast(`Comanda aberta para ${customerName}`);
@@ -1710,6 +2035,7 @@
 
       state.selectedOrderId = orderId;
       persistState();
+      cloudUpsertActiveOrder(state.activeOrders[orderId]);
       closeModal('modal-delivery');
       switchTab('mesas');
       showToast(`Delivery criado para ${customerName}`);
@@ -1923,6 +2249,7 @@
       if (!order || !Array.isArray(order.items)) return;
       order.items.splice(index, 1);
       persistState();
+      cloudUpsertActiveOrder(order);
       renderMesasView();
     }
 
@@ -2003,6 +2330,7 @@
       });
 
       persistState();
+      cloudUpsertActiveOrder(order);
       closeModal('modal-product-obs');
       renderMesasView();
       showToast(`${state.customizingQty}x ${prod.name} adicionado`);
@@ -2016,9 +2344,11 @@
         'Cancelar Comanda',
         `Deseja realmente cancelar e liberar "${order.label}" (${order.customerName})? Os itens não lançados serão descartados.`,
         () => {
-          delete state.activeOrders[order.id];
+          const removedId = order.id;
+          delete state.activeOrders[removedId];
           state.selectedOrderId = null;
           persistState();
+          cloudDeleteActiveOrder(removedId);
           renderMesasView();
           showToast('Comanda cancelada e liberada');
         }
@@ -2166,7 +2496,6 @@
       openModal('modal-receipt');
     }
 
-    // Trava contra clique duplo / impressão duplicada na mesma ação
     function runSinglePrintJob(toastMessage = null) {
       if (state.isPrintingReceipt) return;
       state.isPrintingReceipt = true;
@@ -2306,14 +2635,19 @@
         customerName: order.customerName,
         items: order.items.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
         paymentMethod: state.selectedPaymentMethod,
-        total
+        total,
+        amountPaid: state.selectedPaymentMethod === 'Dinheiro' && state.lastCashReceived > 0 ? state.lastCashReceived : total,
+        changeAmount: state.selectedPaymentMethod === 'Dinheiro' ? state.lastCashChange : 0
       };
 
+      const closedOrderId = order.id;
       state.salesHistory.unshift(saleRecord);
-      delete state.activeOrders[order.id];
+      delete state.activeOrders[closedOrderId];
       state.selectedOrderId = null;
 
       persistState();
+      cloudInsertSale(saleRecord);
+      cloudDeleteActiveOrder(closedOrderId);
       closeModal('modal-checkout');
       renderMesasView();
       if (state.currentTab === 'admin') {
@@ -2400,16 +2734,19 @@
 
       if (!name || isNaN(price)) return;
 
-      state.menu.push({
+      const newProduct = {
         id: `prod-${Date.now()}`,
         name,
         price: Math.max(0, price),
         category,
         icon,
         desc
-      });
+      };
+
+      state.menu.push(newProduct);
 
       persistState();
+      cloudUpsertMenuItems([newProduct]);
       closeModal('modal-manual-product');
       renderMenuView();
       renderMesasView();
@@ -2426,6 +2763,7 @@
         () => {
           state.menu = state.menu.filter(p => p.id !== productId);
           persistState();
+          cloudDeleteMenuItem(productId);
           renderMenuView();
           renderMesasView();
           showToast(`"${prod.name}" removido`);
@@ -2567,18 +2905,22 @@
         return;
       }
 
+      const newlyAdded = [];
       for (const item of validItems) {
-        state.menu.push({
+        const created = {
           id: `ai-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           name: item.name.trim(),
           price: Math.max(0, Number(item.price) || 0),
           category: item.category || 'Espetinho',
           icon: item.icon || '🍢',
           desc: item.desc || ''
-        });
+        };
+        state.menu.push(created);
+        newlyAdded.push(created);
       }
 
       persistState();
+      cloudUpsertMenuItems(newlyAdded);
       clearAiReview();
       renderMenuView();
       renderMesasView();
@@ -2587,7 +2929,7 @@
 
     // ==================== ABA 4: FILTROS DE PERÍODO, VENDAS E SENHA ADMIN ====================
     function setAdminPeriod(period) {
-      state.adminPeriod = ['day', 'week', 'month'].includes(period) ? period : 'day';
+      state.adminPeriod = ['day', 'week', 'month', 'all'].includes(period) ? period : 'day';
       renderAdminView();
     }
 
@@ -2595,7 +2937,8 @@
       const map = {
         day: document.getElementById('period-btn-day'),
         week: document.getElementById('period-btn-week'),
-        month: document.getElementById('period-btn-month')
+        month: document.getElementById('period-btn-month'),
+        all: document.getElementById('period-btn-all')
       };
 
       for (const [key, btn] of Object.entries(map)) {
@@ -2615,13 +2958,17 @@
       } else if (state.adminPeriod === 'week') {
         subtitleEl.textContent = 'Exibindo pedidos fechados nos últimos 7 dias.';
         headingEl.textContent = 'Pedidos Fechados — Semana (Últimos 7 dias)';
-      } else {
+      } else if (state.adminPeriod === 'month') {
         subtitleEl.textContent = 'Exibindo pedidos fechados no mês atual.';
         headingEl.textContent = 'Pedidos Fechados — Mês Atual';
+      } else {
+        subtitleEl.textContent = 'Exibindo todo o histórico de pedidos salvos.';
+        headingEl.textContent = 'Pedidos Fechados — Histórico Completo';
       }
     }
 
     function filterSalesByPeriod(salesList, period) {
+      if (period === 'all') return salesList;
       const now = new Date();
       const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 0, 0, 0);
       const sevenDaysAgoStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 6, 0, 0, 0, 0);
@@ -2634,6 +2981,43 @@
         if (period === 'week') return dt >= sevenDaysAgoStart;
         return dt >= startOfMonth;
       });
+    }
+
+    function exportSalesCSV() {
+      const filteredSales = filterSalesByPeriod(state.salesHistory, state.adminPeriod);
+      if (filteredSales.length === 0) {
+        showToast('Nenhuma venda neste período para exportar.');
+        return;
+      }
+
+      const header = ['Data/Hora', 'Canal', 'Origem', 'Cliente', 'Itens', 'Pagamento', 'Total (R$)'];
+      const rows = filteredSales.map(sale => {
+        const dt = new Date(sale.timestamp);
+        const dateFormatted = isNaN(dt.getTime()) ? '' : dt.toLocaleString('pt-BR');
+        const itemsText = (sale.items || []).map(i => `${i.qty}x ${i.name}`).join(' | ');
+        const totalFormatted = (Number(sale.total) || 0).toFixed(2).replace('.', ',');
+        return [
+          dateFormatted,
+          sale.channel || '',
+          sale.origin || '',
+          sale.customerName || '',
+          itemsText,
+          sale.paymentMethod || '',
+          totalFormatted
+        ].map(val => `"${String(val).replace(/"/g, '""')}"`).join(';');
+      });
+
+      const csvContent = '\uFEFF' + [header.join(';'), ...rows].join('\n');
+      const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = `vendas-burgerpdv-${state.adminPeriod}-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      showToast('Relatório CSV exportado com sucesso!');
     }
 
     function formatSaleDateTime(sale) {
@@ -2860,6 +3244,7 @@
         () => {
           state.salesHistory = [];
           persistState();
+          cloudClearAllSales();
           renderAdminView();
           showToast('Histórico de vendas zerado');
         }
@@ -2874,6 +3259,8 @@
         setReceiptPaperWidth(state.receiptPaperWidth);
         setReceiptViaMode(state.receiptViaMode);
         switchTab('mesas');
+        syncFromSupabase(false);
+        setupSupabaseRealtime();
       } catch (err) {
         console.error('Erro na inicialização do BurgerPDV:', err);
         state.activeOrders = {};
