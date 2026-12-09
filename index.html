@@ -4,11 +4,13 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>BurgerPDV - Gestão de Comandas e Delivery</title>
+  <!-- Carrega o Tailwind CSS via CDN para estilização responsiva em tema escuro e laranja -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
   <script>
+    // Configura tipografia Inter/mono e paleta laranja da marca no Tailwind
     tailwind.config = {
       theme: {
         extend: {
@@ -57,6 +59,8 @@
       background: #475569;
     }
 
+    /* Regras de impressão térmica: remove margens de página, esconde blocos externos com display:none !important
+       e mantém apenas o cupom visível em preto sobre branco para evitar folhas em branco ou quebras extras */
     @media print {
       @page {
         margin: 0;
@@ -70,6 +74,7 @@
         height: auto !important;
         overflow: visible !important;
       }
+      #entry-pin-lock,
       header,
       main,
       #toast-banner,
@@ -172,6 +177,7 @@
         font-size: 16px !important;
         font-weight: 900 !important;
       }
+      /* Oculta preços e totais na Via Cozinha; esconde avisos exclusivos da cozinha na Via Balcão */
       #print-area.via-cozinha .price-col,
       #print-area.via-cozinha .via-balcao-only {
         display: none !important;
@@ -183,11 +189,63 @@
   </style>
 </head>
 <body class="min-h-screen bg-slate-950 text-slate-50 antialiased selection:bg-brand-500 selection:text-white">
+  <!-- Tela de Bloqueio por PIN na Entrada do Aplicativo -->
+  <div id="entry-pin-lock" class="fixed inset-0 z-50 bg-slate-950/95 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-6 space-y-5 shadow-2xl">
+      <div class="text-center space-y-2">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-brand-500 to-amber-600 flex items-center justify-center text-2xl shadow-lg shadow-brand-600/20">
+          🔐
+        </div>
+        <h2 class="text-xl font-black text-white">Acesso Restrito — BurgerPDV</h2>
+        <p class="text-xs sm:text-sm text-slate-400">Digite o PIN de entrada para liberar comandas, mesas, delivery e vendas.</p>
+        <p class="text-[11px] text-amber-400/90">PIN inicial padrão: <span class="font-mono font-bold">1234</span></p>
+      </div>
+
+      <form onsubmit="unlockEntryPin(event)" class="space-y-3.5">
+        <div>
+          <label for="entry-pin-input" class="block text-xs font-semibold text-slate-300 mb-1">PIN de Entrada</label>
+          <input type="password" id="entry-pin-input" inputmode="numeric" required placeholder="Digite o PIN" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-center text-base font-mono tracking-widest" />
+        </div>
+        <p id="entry-pin-error" class="hidden text-xs font-semibold text-rose-400 text-center"></p>
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-extrabold shadow-lg shadow-brand-600/20 transition">
+          🔓 Entrar no Aplicativo
+        </button>
+      </form>
+
+      <div class="pt-3 border-t border-slate-800 space-y-2">
+        <button type="button" onclick="toggleEntryPinChangeForm()" class="w-full text-xs font-bold text-amber-300 hover:text-amber-200 transition">
+          🔑 Alterar PIN de Entrada (exige PIN antigo)
+        </button>
+
+        <form id="entry-pin-change-form" onsubmit="changeEntryPin(event)" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-left">
+          <div>
+            <label for="old-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">PIN Antigo (Atual) *</label>
+            <input type="password" id="old-entry-pin" inputmode="numeric" required placeholder="Informe o PIN atual" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs font-mono" />
+          </div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div>
+              <label for="new-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">Novo PIN (mín. 4) *</label>
+              <input type="password" id="new-entry-pin" inputmode="numeric" required minlength="4" placeholder="Novo PIN" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs font-mono" />
+            </div>
+            <div>
+              <label for="confirm-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">Confirmar Novo PIN *</label>
+              <input type="password" id="confirm-entry-pin" inputmode="numeric" required minlength="4" placeholder="Repita o PIN" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs font-mono" />
+            </div>
+          </div>
+          <p id="entry-pin-change-feedback" class="text-xs font-semibold"></p>
+          <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+            Salvar Novo PIN de Entrada
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
   <div id="app" class="min-h-screen flex flex-col">
-    <!-- Top Header -->
+    <!-- Cabeçalho Superior -->
     <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-6 py-3">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <!-- Brand -->
+        <!-- Marca -->
         <div class="flex items-center gap-2.5">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-amber-600 flex items-center justify-center text-xl shadow-lg shadow-brand-600/20">
             🍔
@@ -200,7 +258,7 @@
           </div>
         </div>
 
-        <!-- Navigation Tabs -->
+        <!-- Abas de Navegação -->
         <nav class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto w-full sm:w-auto pb-1 sm:pb-0">
           <button type="button" id="tab-mesas" onclick="switchTab('mesas')" class="nav-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition">
             <span>🪑</span> Mesas
@@ -217,21 +275,26 @@
           </button>
         </nav>
 
-        <!-- Device / Staff Mode Switcher -->
-        <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
-          <button type="button" id="btn-mode-pc" onclick="setDeviceMode('pc')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
-            <span>🖥️</span> <span class="hidden md:inline">Caixa PC</span>
-          </button>
-          <button type="button" id="btn-mode-mobile" onclick="setDeviceMode('mobile')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
-            <span>📱</span> <span class="hidden md:inline">Garçom Celular</span>
+        <!-- Alternador de Modo (PC / Celular) e Botão de Trancar App -->
+        <div class="flex items-center gap-2">
+          <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+            <button type="button" id="btn-mode-pc" onclick="setDeviceMode('pc')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
+              <span>🖥️</span> <span class="hidden md:inline">Caixa PC</span>
+            </button>
+            <button type="button" id="btn-mode-mobile" onclick="setDeviceMode('mobile')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
+              <span>📱</span> <span class="hidden md:inline">Garçom Celular</span>
+            </button>
+          </div>
+          <button type="button" onclick="lockEntryPin()" title="Trancar aplicativo com PIN" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 border border-slate-700 hover:border-rose-500/40 text-xs font-bold text-slate-200 hover:text-rose-300 flex items-center gap-1 transition">
+            <span>🔐</span> <span class="hidden sm:inline">Trancar</span>
           </button>
         </div>
       </div>
     </header>
 
-    <!-- Main Content Area -->
+    <!-- Conteúdo Principal -->
     <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-4 sm:py-6">
-      <!-- ==================== VIEW 1: MESAS & COMANDAS ==================== -->
+      <!-- ==================== ABA 1: MESAS & COMANDAS ==================== -->
       <section id="view-mesas" class="space-y-5">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900/70 border border-slate-800 p-4 rounded-2xl">
           <div>
@@ -249,7 +312,7 @@
           </div>
         </div>
 
-        <!-- Status Summary Strip -->
+        <!-- Faixa de Resumo Operacional -->
         <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
             <div class="text-[11px] font-semibold uppercase text-slate-400">Mesas Livres</div>
@@ -269,7 +332,7 @@
           </div>
         </div>
 
-        <!-- Split Grid: Tables & Orders + Active Order Panel -->
+        <!-- Grade Dividida: Mesas/Comandas + Painel da Comanda Ativa -->
         <div id="mesas-layout-grid" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
           <div id="tables-column" class="lg:col-span-7 space-y-5">
             <div id="active-extra-orders-box" class="hidden bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-3">
@@ -363,7 +426,7 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 2: DELIVERY DEDICADO ==================== -->
+      <!-- ==================== ABA 2: DELIVERY DEDICADO ==================== -->
       <section id="view-delivery" class="hidden space-y-5">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-2xl">
           <div>
@@ -380,7 +443,7 @@
         <div id="delivery-orders-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4"></div>
       </section>
 
-      <!-- ==================== VIEW 3: CARDÁPIO & CADASTRO POR FOTO IA ==================== -->
+      <!-- ==================== ABA 3: CARDÁPIO & CADASTRO POR FOTO IA ==================== -->
       <section id="view-cardapio" class="hidden space-y-6">
         <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-2xl">
           <div>
@@ -464,7 +527,7 @@
         </div>
       </section>
 
-      <!-- ==================== VIEW 4: VENDAS (ADMIN PROTEGIDO POR SENHA) ==================== -->
+      <!-- ==================== ABA 4: VENDAS (ADMIN PROTEGIDO POR SENHA) ==================== -->
       <section id="view-admin" class="hidden space-y-5">
         <div id="admin-lock-screen" class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4 shadow-xl">
           <div class="w-14 h-14 mx-auto rounded-2xl bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-2xl">
@@ -609,9 +672,9 @@
       </section>
     </main>
 
-    <!-- ==================== MODALS ==================== -->
+    <!-- ==================== MODAIS ==================== -->
 
-    <!-- 1. Open Table / Named Order Modal -->
+    <!-- 1. Modal de Abertura de Mesa / Comanda Avulsa -->
     <div id="modal-open-table" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
@@ -642,7 +705,7 @@
       </div>
     </div>
 
-    <!-- 2. Open Delivery Order Modal -->
+    <!-- 2. Modal de Novo Delivery -->
     <div id="modal-delivery" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
@@ -680,7 +743,7 @@
       </div>
     </div>
 
-    <!-- 3. Product Customization & Quick Observation Modal -->
+    <!-- 3. Modal de Quantidade e Observações do Produto -->
     <div id="modal-product-obs" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 space-y-4 shadow-2xl max-h-[92vh] overflow-y-auto">
         <div class="flex items-start justify-between gap-3 border-b border-slate-800 pb-3">
@@ -739,7 +802,7 @@
       </div>
     </div>
 
-    <!-- 4. Thermal Receipt Modal (58mm Default + 80mm + Dual Via + Single Print) -->
+    <!-- 4. Modal de Cupom Térmico (58mm Padrão + 80mm + Duas Vias + Impressão Única) -->
     <div id="modal-receipt" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[94vh] flex flex-col">
         <div class="flex items-center justify-between gap-2">
@@ -750,7 +813,7 @@
           <button type="button" onclick="closeModal('modal-receipt')" class="text-slate-400 hover:text-white p-1">✕</button>
         </div>
 
-        <!-- Via Selector -->
+        <!-- Seletor de Via (Cozinha vs Balcão / Entrega) -->
         <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 space-y-1.5">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block pl-1">Modelo de Impressão:</span>
           <div class="grid grid-cols-2 gap-1.5">
@@ -763,7 +826,7 @@
           </div>
         </div>
 
-        <!-- Paper Width Selector (Default 58mm) -->
+        <!-- Seletor de Largura da Bobina (Padrão 58mm) -->
         <div class="flex items-center justify-between bg-slate-950 p-2 rounded-xl border border-slate-800 gap-2">
           <span class="text-xs font-bold text-slate-300 pl-1">Bobina:</span>
           <div class="flex gap-1.5">
@@ -776,7 +839,7 @@
           </div>
         </div>
 
-        <!-- Thermal Paper Preview -->
+        <!-- Prévia do Cupom Térmico -->
         <div class="overflow-y-auto flex-1 bg-slate-950 p-4 rounded-xl flex justify-center">
           <div id="print-area" class="paper-58mm via-cozinha w-[56mm] bg-amber-50 text-slate-950 p-3 font-mono text-[13px] leading-snug shadow-lg rounded transition-all duration-200">
             <div class="text-center border-b-2 border-dashed border-slate-700 pb-2 mb-2">
@@ -835,7 +898,7 @@
       </div>
     </div>
 
-    <!-- 5. Checkout / Close Order Modal -->
+    <!-- 5. Modal de Fechamento e Pagamento -->
     <div id="modal-checkout" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
@@ -889,7 +952,7 @@
       </div>
     </div>
 
-    <!-- 6. Manual Product Modal -->
+    <!-- 6. Modal de Novo Produto Manual -->
     <div id="modal-manual-product" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
         <div class="flex items-center justify-between">
@@ -951,7 +1014,7 @@
       </div>
     </div>
 
-    <!-- Custom Non-Blocking Confirm Modal -->
+    <!-- Modal de Confirmação Customizado (substitui confirm()) -->
     <div id="modal-confirm-action" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
         <h3 id="confirm-action-title" class="text-base font-extrabold text-white">Confirmar ação</h3>
@@ -967,7 +1030,7 @@
       </div>
     </div>
 
-    <!-- Toast Notification Banner -->
+    <!-- Banner de Notificação (Toast, substitui alert()) -->
     <div id="toast-banner" class="fixed bottom-4 right-4 z-50 hidden max-w-xs sm:max-w-sm bg-slate-900 border border-brand-500/50 text-white px-4 py-3 rounded-2xl shadow-2xl flex items-center gap-2.5 text-xs sm:text-sm font-semibold">
       <span class="text-brand-400">🔔</span>
       <span id="toast-message">Notificação</span>
@@ -975,7 +1038,7 @@
   </div>
 
   <script>
-    // ==================== SAFE STORAGE LAYER WITH MEMORY FALLBACK ====================
+    // ==================== CAMADA SEGURA DE ARMAZENAMENTO COM FALLBACK EM MEMÓRIA ====================
     const memoryStorage = {};
 
     function safeStorageGet(key) {
@@ -1012,13 +1075,14 @@
       }
     }
 
-    // ==================== CONSTANTS ====================
+    // ==================== CONSTANTES E CARDÁPIO PADRÃO ====================
     const STORAGE_KEYS = {
       STORE_NAME: 'burgerpdv_store_name_v2',
       MENU: 'burgerpdv_menu_v3',
       ORDERS: 'burgerpdv_active_orders_v3',
       SALES: 'burgerpdv_sales_history_v4',
       ADMIN_PASS: 'burgerpdv_admin_pass_v2',
+      ENTRY_PIN: 'burgerpdv_entry_pin_v1',
       SALES_SEEDED: 'burgerpdv_sales_seeded_v4'
     };
 
@@ -1190,13 +1254,15 @@
       return Array.isArray(saved) ? saved : [];
     }
 
-    // ==================== APPLICATION STATE ====================
+    // ==================== ESTADO CENTRAL DA APLICAÇÃO ====================
     let state = {
       storeName: safeStorageGet(STORAGE_KEYS.STORE_NAME) || 'BurgerPDV',
       menu: loadMenuSafely(),
       activeOrders: safeParseJSON(safeStorageGet(STORAGE_KEYS.ORDERS), {}),
       salesHistory: loadSalesSafely(),
       adminPassword: safeStorageGet(STORAGE_KEYS.ADMIN_PASS) || '1234',
+      entryPin: safeStorageGet(STORAGE_KEYS.ENTRY_PIN) || '1234',
+      isEntryUnlocked: false,
       isAdminUnlocked: false,
       adminPeriod: 'day',
       currentTab: 'mesas',
@@ -1225,9 +1291,102 @@
       safeStorageSet(STORAGE_KEYS.ORDERS, JSON.stringify(state.activeOrders));
       safeStorageSet(STORAGE_KEYS.SALES, JSON.stringify(state.salesHistory));
       safeStorageSet(STORAGE_KEYS.ADMIN_PASS, state.adminPassword);
+      safeStorageSet(STORAGE_KEYS.ENTRY_PIN, state.entryPin);
     }
 
-    // ==================== FORMATTING & UI HELPERS ====================
+    // ==================== BLOQUEIO E ALTERAÇÃO DO PIN DE ENTRADA ====================
+    function updateEntryPinLockUI() {
+      const lockEl = document.getElementById('entry-pin-lock');
+      if (!lockEl) return;
+      if (state.isEntryUnlocked) {
+        lockEl.classList.add('hidden');
+      } else {
+        lockEl.classList.remove('hidden');
+        const inputEl = document.getElementById('entry-pin-input');
+        const errEl = document.getElementById('entry-pin-error');
+        if (inputEl) {
+          inputEl.value = '';
+          setTimeout(() => inputEl.focus(), 60);
+        }
+        if (errEl) errEl.classList.add('hidden');
+      }
+    }
+
+    function unlockEntryPin(event) {
+      event.preventDefault();
+      const inputEl = document.getElementById('entry-pin-input');
+      const errEl = document.getElementById('entry-pin-error');
+      const typedPin = inputEl ? inputEl.value.trim() : '';
+
+      if (typedPin === state.entryPin) {
+        state.isEntryUnlocked = true;
+        if (errEl) errEl.classList.add('hidden');
+        updateEntryPinLockUI();
+        showToast('Aplicativo desbloqueado');
+      } else {
+        if (errEl) {
+          errEl.textContent = 'PIN incorreto. Tente novamente.';
+          errEl.classList.remove('hidden');
+        }
+      }
+    }
+
+    function lockEntryPin() {
+      state.isEntryUnlocked = false;
+      state.isAdminUnlocked = false;
+      updateEntryPinLockUI();
+      showToast('Aplicativo trancado com PIN');
+    }
+
+    function toggleEntryPinChangeForm() {
+      const formEl = document.getElementById('entry-pin-change-form');
+      const fbEl = document.getElementById('entry-pin-change-feedback');
+      if (!formEl) return;
+      formEl.classList.toggle('hidden');
+      if (fbEl) fbEl.textContent = '';
+      if (!formEl.classList.contains('hidden')) {
+        setTimeout(() => document.getElementById('old-entry-pin').focus(), 50);
+      }
+    }
+
+    function changeEntryPin(event) {
+      event.preventDefault();
+      const oldPin = document.getElementById('old-entry-pin').value.trim();
+      const newPin = document.getElementById('new-entry-pin').value.trim();
+      const confirmPin = document.getElementById('confirm-entry-pin').value.trim();
+      const feedbackEl = document.getElementById('entry-pin-change-feedback');
+
+      if (oldPin !== state.entryPin) {
+        feedbackEl.className = 'text-xs font-semibold text-rose-400';
+        feedbackEl.textContent = 'O PIN antigo está incorreto.';
+        return;
+      }
+
+      if (newPin.length < 4) {
+        feedbackEl.className = 'text-xs font-semibold text-rose-400';
+        feedbackEl.textContent = 'O novo PIN deve ter pelo menos 4 caracteres.';
+        return;
+      }
+
+      if (newPin !== confirmPin) {
+        feedbackEl.className = 'text-xs font-semibold text-rose-400';
+        feedbackEl.textContent = 'A confirmação do novo PIN não confere.';
+        return;
+      }
+
+      state.entryPin = newPin;
+      persistState();
+
+      document.getElementById('old-entry-pin').value = '';
+      document.getElementById('new-entry-pin').value = '';
+      document.getElementById('confirm-entry-pin').value = '';
+
+      feedbackEl.className = 'text-xs font-semibold text-emerald-400';
+      feedbackEl.textContent = 'PIN de entrada atualizado com sucesso!';
+      showToast('PIN de entrada alterado');
+    }
+
+    // ==================== FORMATAÇÃO E UTILITÁRIOS DE UI ====================
     function formatBRL(value) {
       const num = Number(value) || 0;
       return num.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -1279,7 +1438,7 @@
       openModal('modal-confirm-action');
     }
 
-    // ==================== NAVIGATION & DEVICE MODE ====================
+    // ==================== NAVEGAÇÃO E MODO DE DISPOSITIVO ====================
     function switchTab(tabName) {
       state.currentTab = tabName;
 
@@ -1337,7 +1496,7 @@
       }
     }
 
-    // ==================== ORDER CALCULATIONS ====================
+    // ==================== CÁLCULOS DE COMANDA ====================
     function calculateOrderTotal(order) {
       if (!order || !Array.isArray(order.items)) return 0;
       return order.items.reduce((sum, item) => sum + ((Number(item.price) || 0) * (Number(item.qty) || 1)), 0);
@@ -1348,7 +1507,7 @@
       return order.items.reduce((sum, item) => sum + (Number(item.qty) || 1), 0);
     }
 
-    // ==================== VIEW 1: MESAS (01–20), NAMED ORDERS & DELIVERY ====================
+    // ==================== ABA 1: MESAS (01–20), COMANDAS AVULSAS E DELIVERY ====================
     function renderMesasView() {
       const ordersList = Object.values(state.activeOrders);
       const busyTables = ordersList.filter(o => o.type === 'table').length;
@@ -1520,7 +1679,7 @@
       showToast(`Comanda aberta para ${customerName}`);
     }
 
-    // ==================== DELIVERY ORDERS ====================
+    // ==================== PEDIDOS DE DELIVERY ====================
     function openDeliveryModal() {
       document.getElementById('delivery-customer-name').value = '';
       document.getElementById('delivery-address').value = '';
@@ -1607,7 +1766,7 @@
       switchTab('mesas');
     }
 
-    // ==================== ACTIVE ORDER WORKSPACE & QUICK PRODUCT LAUNCH ====================
+    // ==================== PAINEL DA COMANDA ATIVA E LANÇAMENTO RÁPIDO ====================
     function selectOrder(orderId) {
       if (!state.activeOrders[orderId]) return;
       state.selectedOrderId = orderId;
@@ -1767,7 +1926,7 @@
       renderMesasView();
     }
 
-    // ==================== PRODUCT CUSTOMIZATION & QUICK OBSERVATION MODAL ====================
+    // ==================== MODAL DE OBSERVAÇÕES E QUANTIDADE DO PRODUTO ====================
     function openProductObsModal(productId) {
       if (!state.selectedOrderId || !state.activeOrders[state.selectedOrderId]) {
         showToast('Selecione ou abra uma comanda primeiro.');
@@ -1866,7 +2025,7 @@
       );
     }
 
-    // ==================== THERMAL RECEIPT (58MM DEFAULT + 80MM + DUAL VIA + SINGLE PRINT) ====================
+    // ==================== CUPOM TÉRMICO (58MM PADRÃO + 80MM + DUAS VIAS + IMPRESSÃO ÚNICA) ====================
     function setReceiptViaMode(viaMode) {
       state.receiptViaMode = viaMode === 'balcao' ? 'balcao' : 'cozinha';
       const printArea = document.getElementById('print-area');
@@ -2007,6 +2166,7 @@
       openModal('modal-receipt');
     }
 
+    // Trava contra clique duplo / impressão duplicada na mesma ação
     function runSinglePrintJob(toastMessage = null) {
       if (state.isPrintingReceipt) return;
       state.isPrintingReceipt = true;
@@ -2044,7 +2204,7 @@
       runSinglePrintJob(`Cupom térmico (${viaLabel} • ${state.receiptPaperWidth}) enviado para impressão rápida`);
     }
 
-    // ==================== CHECKOUT & SALES HISTORY ====================
+    // ==================== FECHAMENTO DE COMANDA E HISTÓRICO DE VENDAS ====================
     let currentCheckoutTotal = 0;
 
     function openCheckoutModal() {
@@ -2162,7 +2322,7 @@
       showToast(`Venda de ${formatBRL(total)} registrada (${state.selectedPaymentMethod})`);
     }
 
-    // ==================== VIEW 3: CARDÁPIO & IA PHOTO EXTRACTION ====================
+    // ==================== ABA 3: CARDÁPIO & EXTRAÇÃO POR FOTO IA ====================
     function renderMenuView() {
       document.getElementById('menu-total-count').textContent = state.menu.length;
 
@@ -2425,7 +2585,7 @@
       showToast(`${validItems.length} item(ns) salvo(s) no cardápio`);
     }
 
-    // ==================== VIEW 4: ADMIN PERIOD FILTER, SALES & PASSWORD ====================
+    // ==================== ABA 4: FILTROS DE PERÍODO, VENDAS E SENHA ADMIN ====================
     function setAdminPeriod(period) {
       state.adminPeriod = ['day', 'week', 'month'].includes(period) ? period : 'day';
       renderAdminView();
@@ -2706,10 +2866,11 @@
       );
     }
 
-    // ==================== RESILIENT INITIALIZATION ====================
+    // ==================== INICIALIZAÇÃO RESILIENTE ====================
     function initBurgerPDV() {
       try {
         persistState();
+        updateEntryPinLockUI();
         setReceiptPaperWidth(state.receiptPaperWidth);
         setReceiptViaMode(state.receiptViaMode);
         switchTab('mesas');
@@ -2717,6 +2878,7 @@
         console.error('Erro na inicialização do BurgerPDV:', err);
         state.activeOrders = {};
         state.menu = [...DEFAULT_MENU];
+        updateEntryPinLockUI();
         switchTab('mesas');
       }
     }
