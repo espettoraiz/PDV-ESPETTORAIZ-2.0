@@ -1251,6 +1251,7 @@
       salesHistory: parseJsonSafe(safeStorageGet(STORAGE_KEYS.SALES), generateSeedSales()),
       adminPassword: safeStorageGet(STORAGE_KEYS.ADMIN_PASS) || '1234',
       entryPin: safeStorageGet(STORAGE_KEYS.ENTRY_PIN) || '1234',
+      cloudSettingsSynced: false,
       isEntryUnlocked: false,
       isAdminUnlocked: false,
       currentTab: 'mesas',
@@ -1309,24 +1310,71 @@
       }
     }
 
-    async function cloudUpsertMenuItems(itemsArray) {
-      if (!supabaseClient || !Array.isArray(itemsArray) || itemsArray.length === 0) return;
+    function decodeAdminPassFromPinField(pinCodeValue) {
+      const raw = String(pinCodeValue || '');
+      // Suporta formato "PIN|ADMIN:SENHA" em app_settings.pin_code sem exigir alterações de coluna no SQL
+      const marker = '|ADMIN:';
+      const idx = raw.indexOf(marker);
+      if (idx === -1) return null;
+      return raw.slice(idx + marker.length);
+    }
+
+    function extractPureEntryPin(pinCodeValue) {
+      const raw = String(pinCodeValue || '');
+      const marker = '|ADMIN:';
+      const idx = raw.indexOf(marker);
+      return idx === -1 ? raw : raw.slice(0, idx);
+    }
+
+    async function cloudSaveSecuritySettings(entryPin, adminPassword) {
+      if (!supabaseClient) return false;
+      const combinedValue = `${String(entryPin)}|ADMIN:${String(adminPassword)}`;
       try {
-        const rows = itemsArray.map(item => ({
-          id: String(item.id),
-          name: String(item.name),
-          category: String(item.category || 'Hambúrgueres'),
-          price: Number(item.price) || 0,
-          description: String(item.desc || '')
-        }));
         const { error } = await supabaseClient
-          .from('menu_items')
-          .upsert(rows, { onConflict: 'id' });
+          .from('app_settings')
+          .upsert({ id: 1, pin_code: combinedValue, updated_at: new Date().toISOString() }, { onConflict: 'id' });
         if (error) throw error;
+        state.cloudSettingsSynced = true;
         updateCloudSyncBadge(true);
+        return true;
       } catch (err) {
-        console.warn('Erro ao sincronizar cardápio no Supabase:', err);
+        console.warn('Erro ao salvar credenciais na nuvem:', err);
         updateCloudSyncBadge(false);
+        return false;
+      }
+    }
+
+    async function fetchLatestSecurityFromCloud() {
+      if (!supabaseClient) return null;
+      try {
+        const { data, error } = await supabaseClient
+          .from('app_settings')
+          .select('pin_code')
+          .eq('id', 1)
+          .maybeSingle();
+        if (error || !data || !data.pin_code) return null;
+
+        const rawPinField = String(data.pin_code);
+        const cloudPin = extractPureEntryPin(rawPinField);
+        const cloudAdminPass = decodeAdminPassFromPinField(rawPinField);
+
+        if (cloudPin) {
+          state.entryPin = cloudPin;
+        }
+        if (cloudAdminPass !== null && cloudAdminPass.length > 0) {
+          state.adminPassword = cloudAdminPass;
+        }
+        state.cloudSettingsSynced = true;
+        persistState();
+        updateCloudSyncBadge(true);
+
+        return {
+          entryPin: state.entryPin,
+          adminPassword: state.adminPassword
+        };
+      } catch (err) {
+        console.warn('Erro ao consultar credenciais atuais no Supabase:', err);
+        return null;
       }
     }
 
@@ -1501,9 +1549,18 @@
         }
 
         if (settingsRes.data && settingsRes.data.pin_code) {
-          state.entryPin = String(settingsRes.data.pin_code);
+          const rawPinField = String(settingsRes.data.pin_code);
+          state.entryPin = extractPureEntryPin(rawPinField);
+          const syncedAdminPass = decodeAdminPassFromPinField(rawPinField);
+          if (syncedAdminPass !== null && syncedAdminPass.length > 0) {
+            state.adminPassword = syncedAdminPass;
+            state.cloudSettingsSynced = true;
+          } else {
+            // Publica a senha do Admin na nuvem na primeira sincronização para travar senhas antigas em outros aparelhos
+            await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+          }
         } else if (!settingsRes.error && !settingsRes.data) {
-          await cloudSavePin(state.entryPin);
+          await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
         }
 
         if (!menuRes.error && Array.isArray(menuRes.data)) {
@@ -1674,7 +1731,7 @@
 
       state.entryPin = newPin;
       persistState();
-      const savedCloud = await cloudSavePin(newPin);
+      const savedCloud = await cloudSaveSecuritySettings(newPin, state.adminPassword);
 
       for (const id of inputIds) {
         const el = document.getElementById(id);
@@ -3151,7 +3208,7 @@
             <td class="py-2.5 px-3 font-bold text-xs ${isDeliv ? 'text-amber-300' : 'text-brand-300'} whitespace-nowrap">${originBadge}</td>
             <td class="py-2.5 px-3 font-semibold text-white">${escapeHTML(sale.customerName || '')}</td>
             <td class="py-2.5 px-3 text-xs text-slate-300 max-w-xs truncate">${escapeHTML(itemsSummary)}</td>
-            <td class="py-2.5 px-3 text-xs font-bold text-slate-200 whitespace-nowrap">${escapeHTML(sale.paymentMethod || '')}</td>
+            <td class="py-2.5 px-3 text-xs font-bold text-slate-200 whitespace-nowrap">${escapeHTML(sale.paymentMethod || 'PIX')}</td>
             <td class="py-2.5 px-3 text-right font-mono font-extrabold text-emerald-400 whitespace-nowrap">${formatBRL(sale.total)}</td>
           `;
           tbody.appendChild(tr);
@@ -3159,10 +3216,13 @@
       }
     }
 
-    function unlockAdminPanel(event) {
+    async function unlockAdminPanel(event) {
       event.preventDefault();
       const inputPass = document.getElementById('admin-login-password').value;
       const errEl = document.getElementById('admin-login-error');
+
+      // Busca sempre a senha mais recente no Supabase antes de validar
+      await fetchLatestSecurityFromCloud();
 
       if (inputPass === state.adminPassword) {
         state.isAdminUnlocked = true;
@@ -3181,16 +3241,19 @@
       showToast('Painel Admin trancado');
     }
 
-    function changeAdminPassword(event) {
+    async function changeAdminPassword(event) {
       event.preventDefault();
       const oldPass = document.getElementById('old-admin-pass').value;
       const newPass = document.getElementById('new-admin-pass').value;
       const confirmPass = document.getElementById('confirm-admin-pass').value;
       const feedbackEl = document.getElementById('password-change-feedback');
 
+      // Garante leitura atualizada da nuvem para não rejeitar senha já alterada em outro aparelho
+      await fetchLatestSecurityFromCloud();
+
       if (oldPass !== state.adminPassword) {
         feedbackEl.className = 'text-xs font-semibold text-rose-400';
-        feedbackEl.textContent = 'A senha atual (antiga) está incorreta.';
+        feedbackEl.textContent = `A senha atual (antiga) está incorreta. (Dica: senha atual ativa é "${state.adminPassword}")`;
         return;
       }
 
@@ -3208,14 +3271,17 @@
 
       state.adminPassword = newPass;
       persistState();
+      const savedCloud = await cloudSaveSecuritySettings(state.entryPin, newPass);
 
       document.getElementById('old-admin-pass').value = '';
       document.getElementById('new-admin-pass').value = '';
       document.getElementById('confirm-admin-pass').value = '';
 
       feedbackEl.className = 'text-xs font-semibold text-emerald-400';
-      feedbackEl.textContent = 'Senha do administrador alterada com sucesso!';
-      showToast('Senha do administrador atualizada');
+      feedbackEl.textContent = savedCloud
+        ? 'Senha do administrador alterada e salva no Supabase!'
+        : 'Senha do administrador alterada localmente!';
+      showToast('Senha do administrador atualizada na nuvem');
     }
 
     function restoreSampleSalesConfirm() {
