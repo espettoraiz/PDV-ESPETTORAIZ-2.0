@@ -1,0 +1,530 @@
+@media print {
+      @page {
+        margin: 0;
+      }
+      html, body {
+        margin: 0 !important;
+        padding: 0 !important;
+        background: #ffffff !important;
+      }
+      body * {
+        visibility: hidden;
+      }
+      #print-area, #print-area * {
+        visibility: visible;
+      }
+      #print-area {
+        position: static !important;
+        float: left !important;
+        background: #ffffff !important;
+        color: #000000 !important;
+        box-shadow: none !important;
+        border: none !important;
+        margin: 0 !important;
+        padding: 3mm !important;
+        page-break-after: avoid !important;
+        break-after: avoid !important;
+      }
+      #print-area.paper-80mm {
+        width: 72mm !important;
+        font-size: 13px !important;
+        line-height: 1.3 !important;
+      }
+      #print-area.paper-58mm {
+        width: 52mm !important;
+        font-size: 13px !important;
+        line-height: 1.3 !important;
+      }
+
+      /* Tipografia ampliada e legível em 58mm para Via Cozinha e Via Balcão */
+      #print-area .cozinha-destaque-mesa {
+        font-size: 17px !important;
+        line-height: 1.25 !important;
+        font-weight: 900 !important;
+      }
+      #print-area .cozinha-item-linha {
+        font-size: 15px !important;
+        line-height: 1.3 !important;
+        font-weight: 800 !important;
+      }
+      #print-area .cozinha-obs-destaque {
+        font-size: 14px !important;
+        line-height: 1.25 !important;
+        font-weight: 900 !important;
+        text-transform: uppercase !important;
+      }
+      #print-area.via-balcao .balcao-titulo-loja {
+        font-size: 16px !important;
+        font-weight: 900 !important;
+      }
+      #print-area.via-balcao .balcao-total-destaque {
+        font-size: 16px !important;
+        font-weight: 900 !important;
+      }
+      #print-area.via-cozinha .price-col,
+      #print-area.via-cozinha .via-balcao-only {
+        display: none !important;
+      }
+      #print-area.via-balcao .via-cozinha-only {
+        display: none !important;
+      }
+    }
+  </style>
+</head>
+<!-- ... existing code ... -->
+    <!-- 4. Thermal Receipt Modal (80mm / 58mm + Dual-Mode Print) -->
+    <div id="modal-receipt" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl max-h-[94vh] flex flex-col">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h3 class="text-base font-extrabold text-white">Cupom Térmico (PC & Celular)</h3>
+            <p class="text-[11px] text-slate-400">Escolha o modelo da via, a largura da bobina e o modo de impressão</p>
+          </div>
+          <button type="button" onclick="closeModal('modal-receipt')" class="text-slate-400 hover:text-white p-1">✕</button>
+        </div>
+
+        <!-- Seletor de Modelo de Via (Via Cozinha vs Via Balcão / Entrega) -->
+        <div class="bg-slate-950 p-2 rounded-xl border border-slate-800 space-y-1.5">
+          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 block pl-1">Modelo de Impressão:</span>
+          <div class="grid grid-cols-2 gap-1.5">
+            <button type="button" id="btn-via-cozinha" onclick="setReceiptViaMode('cozinha')" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-brand-600 text-white transition flex items-center justify-center gap-1.5">
+              <span>🔥</span> Via Cozinha (Produção)
+            </button>
+            <button type="button" id="btn-via-balcao" onclick="setReceiptViaMode('balcao')" class="px-3 py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 hover:text-white transition flex items-center justify-center gap-1.5">
+              <span>🧾</span> Via Balcão / Entrega
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between bg-slate-950 p-2 rounded-xl border border-slate-800 gap-2">
+          <span class="text-xs font-bold text-slate-300 pl-1">Bobina:</span>
+          <div class="flex gap-1.5">
+            <button type="button" id="btn-paper-80mm" onclick="setReceiptPaperWidth('80mm')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white transition">
+              80mm
+            </button>
+            <button type="button" id="btn-paper-58mm" onclick="setReceiptPaperWidth('58mm')" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition">
+              58mm
+            </button>
+          </div>
+        </div>
+
+        <div class="overflow-y-auto flex-1 bg-slate-950 p-4 rounded-xl flex justify-center">
+          <div id="print-area" class="paper-58mm via-cozinha w-[56mm] bg-amber-50 text-slate-950 p-3 font-mono text-[13px] leading-snug shadow-lg rounded transition-all duration-200">
+            <div class="text-center border-b-2 border-dashed border-slate-700 pb-2 mb-2">
+              <div id="receipt-store-name" class="font-black text-base uppercase via-balcao-only balcao-titulo-loja">BURGERPDV</div>
+              <div id="receipt-subtitle-type" class="font-black text-[13px] uppercase tracking-wide mt-0.5">🔥 VIA COZINHA / PRODUÇÃO</div>
+              <div id="receipt-datetime" class="text-[11px] mt-1 font-bold">09/12/2026 10:00</div>
+            </div>
+
+            <div class="border-b-2 border-dashed border-slate-700 pb-2 mb-2 space-y-1">
+              <div class="font-black text-base uppercase cozinha-destaque-mesa border border-slate-900 px-1.5 py-1 bg-amber-100/80" id="receipt-table">MESA 01</div>
+              <div class="font-extrabold text-[13px] uppercase cozinha-destaque-mesa pt-0.5" id="receipt-customer">CLIENTE: JOÃO</div>
+              <div id="receipt-delivery-block" class="hidden mt-1.5 p-1.5 border border-slate-800 bg-amber-100/70 space-y-1 text-[12px]">
+                <div class="font-extrabold uppercase" id="receipt-address">ENDEREÇO: ...</div>
+                <div class="font-black uppercase" id="receipt-delivery-notes">OBS ENTREGA: ...</div>
+              </div>
+            </div>
+
+            <div id="receipt-items" class="space-y-2.5 border-b-2 border-dashed border-slate-700 pb-2.5 mb-2"></div>
+
+            <div id="receipt-total-row" class="via-balcao-only flex justify-between font-black text-base balcao-total-destaque pt-1">
+              <span>TOTAL:</span>
+              <span id="receipt-total">R$ 0,00</span>
+            </div>
+
+            <div id="receipt-payment-summary" class="via-balcao-only mt-2 pt-1.5 border-t border-dotted border-slate-500 text-[12px] space-y-0.5">
+              <div class="flex justify-between font-bold">
+                <span>PAGAMENTO:</span>
+                <span id="receipt-payment-method">A DEFINIR NO CAIXA</span>
+              </div>
+              <div id="receipt-cash-details" class="hidden space-y-0.5 text-[12px]">
+                <div class="flex justify-between">
+                  <span>RECEBIDO:</span>
+                  <span id="receipt-cash-received">R$ 0,00</span>
+                </div>
+                <div class="flex justify-between font-extrabold">
+                  <span>TROCO:</span>
+                  <span id="receipt-cash-change">R$ 0,00</span>
+                </div>
+              </div>
+            </div>
+
+            <div id="receipt-footer-note" class="text-center text-[11px] font-extrabold mt-3 pt-2 border-t border-dashed border-slate-500 uppercase">
+              *** CONFERIR QUANTIDADES E OBSERVAÇÕES ***
+            </div>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">
+          <button type="button" id="btn-print-direct" onclick="triggerDirectPrint()" class="py-2.5 px-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-brand-600/20 transition">
+            <span>🖨️</span> Imprimir Direto (PC/Rede)
+          </button>
+          <button type="button" id="btn-print-quick" onclick="triggerQuickThermalCupom()" class="py-2.5 px-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-lg shadow-emerald-600/20 transition">
+            <span>⚡</span> Cupom Rápido Térmico
+          </button>
+        </div>
+      </div>
+    </div>
+<!-- ... existing code ... -->
+      selectedChips: new Set(),
+      selectedPaymentMethod: 'PIX',
+      lastCashReceived: 0,
+      lastCashChange: 0,
+      receiptPaperWidth: '58mm',
+      receiptViaMode: 'cozinha',
+      isPrintingReceipt: false,
+      aiExtractedItems: [],
+      pendingConfirmCallback: null
+    };
+    // ==================== THERMAL RECEIPT (58MM DEFAULT + 80MM + DUAL VIA + SINGLE PRINT) ====================
+    function setReceiptViaMode(viaMode) {
+      state.receiptViaMode = viaMode === 'balcao' ? 'balcao' : 'cozinha';
+      const printArea = document.getElementById('print-area');
+      const btnCozinha = document.getElementById('btn-via-cozinha');
+      const btnBalcao = document.getElementById('btn-via-balcao');
+
+      if (state.receiptViaMode === 'balcao') {
+        printArea.classList.remove('via-cozinha');
+        printArea.classList.add('via-balcao');
+        btnBalcao.className = 'px-3 py-2 rounded-lg text-xs font-extrabold bg-brand-600 text-white transition flex items-center justify-center gap-1.5';
+        btnCozinha.className = 'px-3 py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 hover:text-white transition flex items-center justify-center gap-1.5';
+      } else {
+        printArea.classList.remove('via-balcao');
+        printArea.classList.add('via-cozinha');
+        btnCozinha.className = 'px-3 py-2 rounded-lg text-xs font-extrabold bg-brand-600 text-white transition flex items-center justify-center gap-1.5';
+        btnBalcao.className = 'px-3 py-2 rounded-lg text-xs font-extrabold bg-slate-800 text-slate-300 hover:text-white transition flex items-center justify-center gap-1.5';
+      }
+
+      if (state.selectedOrderId && state.activeOrders[state.selectedOrderId]) {
+        renderReceiptContent(state.activeOrders[state.selectedOrderId]);
+      }
+    }
+
+    function setReceiptPaperWidth(width) {
+      state.receiptPaperWidth = width === '80mm' ? '80mm' : '58mm';
+      const printArea = document.getElementById('print-area');
+      const btn80 = document.getElementById('btn-paper-80mm');
+      const btn58 = document.getElementById('btn-paper-58mm');
+
+      if (state.receiptPaperWidth === '80mm') {
+        printArea.classList.remove('paper-58mm', 'w-[56mm]', 'text-[13px]');
+        printArea.classList.add('paper-80mm', 'w-[76mm]', 'text-sm');
+        btn80.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition';
+        btn58.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white transition';
+      } else {
+        printArea.classList.remove('paper-80mm', 'w-[76mm]', 'text-sm');
+        printArea.classList.add('paper-58mm', 'w-[56mm]', 'text-[13px]');
+        btn58.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition';
+        btn80.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white transition';
+      }
+    }
+
+    function renderReceiptContent(order) {
+      const isCozinha = state.receiptViaMode === 'cozinha';
+      document.getElementById('receipt-store-name').textContent = state.storeName.toUpperCase();
+
+      if (isCozinha) {
+        document.getElementById('receipt-subtitle-type').textContent =
+          order.type === 'delivery' ? '🔥 VIA COZINHA • DELIVERY' : '🔥 VIA COZINHA / PRODUÇÃO';
+      } else {
+        document.getElementById('receipt-subtitle-type').textContent =
+          order.type === 'delivery' ? '🛵 VIA BALCÃO / ENTREGA' : '🧾 VIA BALCÃO / CONFERÊNCIA';
+      }
+
+      const now = new Date();
+      document.getElementById('receipt-datetime').textContent = now.toLocaleString('pt-BR');
+
+      let tableText = order.label || 'COMANDA';
+      if (order.type === 'table') {
+        tableText = `MESA ${String(order.tableNumber).padStart(2, '0')}`;
+      } else if (order.type === 'delivery') {
+        tableText = '🛵 DELIVERY';
+      }
+
+      document.getElementById('receipt-table').textContent = tableText;
+      document.getElementById('receipt-customer').textContent = `CLIENTE: ${order.customerName.toUpperCase()}`;
+
+      const deliveryBlock = document.getElementById('receipt-delivery-block');
+      if (order.type === 'delivery') {
+        deliveryBlock.classList.remove('hidden');
+        document.getElementById('receipt-address').textContent = `ENDEREÇO: ${order.address || ''}`;
+        const notesEl = document.getElementById('receipt-delivery-notes');
+        if (order.deliveryNotes) {
+          notesEl.classList.remove('hidden');
+          notesEl.textContent = `OBS ENTREGA: ${order.deliveryNotes}`;
+        } else {
+          notesEl.classList.add('hidden');
+        }
+      } else {
+        deliveryBlock.classList.add('hidden');
+      }
+
+      const itemsContainer = document.getElementById('receipt-items');
+      itemsContainer.innerHTML = '';
+
+      if (!order.items || order.items.length === 0) {
+        itemsContainer.innerHTML = `<div class="text-center italic">Sem itens na comanda</div>`;
+      } else {
+        for (const item of order.items) {
+          const itemDiv = document.createElement('div');
+          const priceSpan = isCozinha
+            ? ''
+            : `<span class="price-col shrink-0 ml-1 font-bold">${formatBRL(item.price * item.qty)}</span>`;
+          const obsHtml = item.obs
+            ? `<div class="mt-0.5 px-1.5 py-0.5 border-l-2 border-slate-900 font-black uppercase cozinha-obs-destaque">OBS: ${escapeHTML(item.obs)}</div>`
+            : '';
+
+          itemDiv.innerHTML = `
+            <div class="flex justify-between items-start font-extrabold cozinha-item-linha ${isCozinha ? 'uppercase' : ''}">
+              <span><span class="font-black">[${item.qty}x]</span> ${escapeHTML(item.name)}</span>
+              ${priceSpan}
+            </div>
+            ${obsHtml}
+          `;
+          itemsContainer.appendChild(itemDiv);
+        }
+      }
+
+      const totalOrderVal = calculateOrderTotal(order);
+      document.getElementById('receipt-total').textContent = formatBRL(totalOrderVal);
+
+      document.getElementById('receipt-payment-method').textContent = state.selectedPaymentMethod || 'PIX';
+      const cashDetailsEl = document.getElementById('receipt-cash-details');
+      if (state.selectedPaymentMethod === 'Dinheiro' && state.lastCashReceived > 0) {
+        cashDetailsEl.classList.remove('hidden');
+        document.getElementById('receipt-cash-received').textContent = formatBRL(state.lastCashReceived);
+        document.getElementById('receipt-cash-change').textContent = formatBRL(state.lastCashChange);
+      } else {
+        cashDetailsEl.classList.add('hidden');
+      }
+
+      document.getElementById('receipt-footer-note').textContent = isCozinha
+        ? '*** VIA COZINHA • SEM VALORES ***'
+        : '*** OBRIGADO PELA PREFERÊNCIA! ***';
+    }
+
+    function openReceiptPreview(defaultVia = null) {
+      const order = state.activeOrders[state.selectedOrderId];
+      if (!order) return;
+
+      if (defaultVia) {
+        setReceiptViaMode(defaultVia);
+      } else {
+        setReceiptViaMode(state.receiptViaMode);
+      }
+      setReceiptPaperWidth(state.receiptPaperWidth);
+      renderReceiptContent(order);
+      openModal('modal-receipt');
+    }
+
+    function runSinglePrintJob(toastMessage = null) {
+      if (state.isPrintingReceipt) return;
+      state.isPrintingReceipt = true;
+
+      setReceiptViaMode(state.receiptViaMode);
+      setReceiptPaperWidth(state.receiptPaperWidth);
+      if (state.selectedOrderId && state.activeOrders[state.selectedOrderId]) {
+        renderReceiptContent(state.activeOrders[state.selectedOrderId]);
+      }
+
+      if (toastMessage) {
+        showToast(toastMessage);
+      }
+
+      const releaseLock = () => {
+        setTimeout(() => {
+          state.isPrintingReceipt = false;
+        }, 400);
+      };
+
+      window.addEventListener('afterprint', releaseLock, { once: true });
+      try {
+        window.print();
+      } finally {
+        setTimeout(releaseLock, 1500);
+      }
+    }
+
+    function triggerDirectPrint() {
+      runSinglePrintJob(null);
+    }
+
+    function triggerQuickThermalCupom() {
+      const viaLabel = state.receiptViaMode === 'cozinha' ? 'Via Cozinha' : 'Via Balcão/Entrega';
+      runSinglePrintJob(`Cupom térmico (${viaLabel} • ${state.receiptPaperWidth}) enviado para impressão rápida`);
+    }
+
+      if (state.selectedOrderId && state.activeOrders[state.selectedOrderId]) {
+        renderReceiptContent(state.activeOrders[state.selectedOrderId]);
+      }
+    }
+
+    function setReceiptPaperWidth(width) {
+      state.receiptPaperWidth = width === '58mm' ? '58mm' : '80mm';
+      const printArea = document.getElementById('print-area');
+      const btn80 = document.getElementById('btn-paper-80mm');
+      const btn58 = document.getElementById('btn-paper-58mm');
+
+      if (state.receiptPaperWidth === '58mm') {
+        printArea.classList.remove('paper-80mm', 'w-[76mm]', 'text-xs');
+        printArea.classList.add('paper-58mm', 'w-[54mm]', 'text-[11px]');
+        btn58.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition';
+        btn80.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white transition';
+      } else {
+        printArea.classList.remove('paper-58mm', 'w-[54mm]', 'text-[11px]');
+        printArea.classList.add('paper-80mm', 'w-[76mm]', 'text-xs');
+        btn80.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-brand-600 text-white transition';
+        btn58.className = 'px-3 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-slate-300 hover:text-white transition';
+      }
+    }
+
+    function renderReceiptContent(order) {
+      const isCozinha = state.receiptViaMode === 'cozinha';
+      document.getElementById('receipt-store-name').textContent = state.storeName.toUpperCase();
+
+      if (isCozinha) {
+        document.getElementById('receipt-subtitle-type').textContent =
+          order.type === 'delivery' ? '🔥 VIA COZINHA • DELIVERY' : '🔥 VIA COZINHA / PRODUÇÃO';
+      } else {
+        document.getElementById('receipt-subtitle-type').textContent =
+          order.type === 'delivery' ? '🛵 VIA BALCÃO / ENTREGA' : '🧾 VIA BALCÃO / CONFERÊNCIA';
+      }
+
+      const now = new Date();
+      document.getElementById('receipt-datetime').textContent = now.toLocaleString('pt-BR');
+
+      let tableText = order.label || 'COMANDA';
+      if (order.type === 'table') {
+        tableText = `MESA ${String(order.tableNumber).padStart(2, '0')}`;
+      } else if (order.type === 'delivery') {
+        tableText = '🛵 DELIVERY';
+      }
+
+      document.getElementById('receipt-table').textContent = tableText;
+      document.getElementById('receipt-customer').textContent = `CLIENTE: ${order.customerName.toUpperCase()}`;
+
+      const deliveryBlock = document.getElementById('receipt-delivery-block');
+      if (order.type === 'delivery') {
+        deliveryBlock.classList.remove('hidden');
+        document.getElementById('receipt-address').textContent = `ENDEREÇO: ${order.address || ''}`;
+        const notesEl = document.getElementById('receipt-delivery-notes');
+        if (order.deliveryNotes) {
+          notesEl.classList.remove('hidden');
+          notesEl.textContent = `OBS ENTREGA: ${order.deliveryNotes}`;
+        } else {
+          notesEl.classList.add('hidden');
+        }
+      } else {
+        deliveryBlock.classList.add('hidden');
+      }
+
+      const itemsContainer = document.getElementById('receipt-items');
+      itemsContainer.innerHTML = '';
+
+      if (!order.items || order.items.length === 0) {
+        itemsContainer.innerHTML = `<div class="text-center italic">Sem itens na comanda</div>`;
+      } else {
+        for (const item of order.items) {
+          const itemDiv = document.createElement('div');
+          const priceSpan = isCozinha
+            ? ''
+            : `<span class="price-col shrink-0 ml-1">${formatBRL(item.price * item.qty)}</span>`;
+          const obsHtml = item.obs
+            ? `<div class="mt-0.5 px-1.5 py-0.5 border-l-2 border-slate-900 font-black uppercase cozinha-obs-destaque">OBS: ${escapeHTML(item.obs)}</div>`
+            : '';
+
+          itemDiv.innerHTML = `
+            <div class="flex justify-between items-start font-extrabold cozinha-item-linha ${isCozinha ? 'uppercase' : ''}">
+              <span><span class="font-black">[${item.qty}x]</span> ${escapeHTML(item.name)}</span>
+              ${priceSpan}
+            </div>
+            ${obsHtml}
+          `;
+          itemsContainer.appendChild(itemDiv);
+        }
+      }
+
+      const totalOrderVal = calculateOrderTotal(order);
+      document.getElementById('receipt-total').textContent = formatBRL(totalOrderVal);
+
+      document.getElementById('receipt-payment-method').textContent = state.selectedPaymentMethod || 'PIX';
+      const cashDetailsEl = document.getElementById('receipt-cash-details');
+      if (state.selectedPaymentMethod === 'Dinheiro' && state.lastCashReceived > 0) {
+        cashDetailsEl.classList.remove('hidden');
+        document.getElementById('receipt-cash-received').textContent = formatBRL(state.lastCashReceived);
+        document.getElementById('receipt-cash-change').textContent = formatBRL(state.lastCashChange);
+      } else {
+        cashDetailsEl.classList.add('hidden');
+      }
+
+      document.getElementById('receipt-footer-note').textContent = isCozinha
+        ? '*** VIA COZINHA • SEM VALORES ***'
+        : '*** OBRIGADO PELA PREFERÊNCIA! ***';
+    }
+
+    function openReceiptPreview(defaultVia = null) {
+      const order = state.activeOrders[state.selectedOrderId];
+      if (!order) return;
+
+      if (defaultVia) {
+        setReceiptViaMode(defaultVia);
+      } else {
+        setReceiptViaMode(state.receiptViaMode);
+      }
+      setReceiptPaperWidth(state.receiptPaperWidth);
+      renderReceiptContent(order);
+      openModal('modal-receipt');
+    }
+
+    function triggerDirectPrint() {
+      setReceiptViaMode(state.receiptViaMode);
+      setReceiptPaperWidth(state.receiptPaperWidth);
+      window.print();
+    }
+
+    function triggerQuickThermalCupom() {
+      setReceiptViaMode(state.receiptViaMode);
+      setReceiptPaperWidth(state.receiptPaperWidth);
+      const viaLabel = state.receiptViaMode === 'cozinha' ? 'Via Cozinha' : 'Via Balcão/Entrega';
+      showToast(`Cupom térmico (${viaLabel} • ${state.receiptPaperWidth}) enviado para impressão rápida`);
+      window.print();
+    }
+
+    // ==================== CHECKOUT & SALES HISTORY ====================
+    let currentCheckoutTotal = 0;
+
+    function openCheckoutModal() {
+      const order = state.activeOrders[state.selectedOrderId];
+      if (!order) return;
+
+      const total = calculateOrderTotal(order);
+      if (total <= 0) {
+        showToast('Adicione pelo menos um item antes de fechar a comanda.');
+        return;
+      }
+
+      currentCheckoutTotal = total;
+      state.lastCashReceived = 0;
+      state.lastCashChange = 0;
+      document.getElementById('checkout-order-label').textContent = `${order.label} • ${order.customerName}`;
+      document.getElementById('checkout-total-value').textContent = formatBRL(total);
+<!-- ... existing code ... -->
+    function confirmCheckoutSale() {
+      const order = state.activeOrders[state.selectedOrderId];
+      if (!order) return;
+
+      const total = calculateOrderTotal(order);
+      if (state.selectedPaymentMethod === 'Dinheiro') {
+        const received = parseFloat(document.getElementById('checkout-cash-received').value);
+        if (!isNaN(received) && received > 0) {
+          state.lastCashReceived = received;
+          state.lastCashChange = Math.max(0, received - total);
+        }
+      } else {
+        state.lastCashReceived = 0;
+        state.lastCashChange = 0;
+      }
+
+      const now = new Date();
+      const channel = order.type === 'delivery' ? 'Delivery' : 'Mesa/Comanda';
+<!-- ... existing code ... -->
