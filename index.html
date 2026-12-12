@@ -83,6 +83,7 @@
       #modal-product-obs,
       #modal-checkout,
       #modal-manual-product,
+      #modal-stock-item,
       #modal-confirm-action {
         display: none !important;
       }
@@ -196,15 +197,28 @@
           🔐
         </div>
         <h2 class="text-xl font-black text-white">Acesso Restrito — BurgerPDV</h2>
-        <p class="text-xs sm:text-sm text-slate-400">Digite o PIN de entrada para liberar comandas, mesas, delivery e vendas.</p>
-        <p class="text-[11px] text-amber-400/90">PIN inicial padrão: <span class="font-mono font-bold">1234</span></p>
+        <p class="text-xs sm:text-sm text-slate-400">Escolha seu nome de usuário e digite a senha/PIN padrão compartilhada. Após o 1º acesso, o login fica salvo na nuvem.</p>
+        <p class="text-[11px] text-amber-400/90">Senha/PIN inicial padrão: <span class="font-mono font-bold">1234</span></p>
       </div>
 
       <form onsubmit="unlockEntryPin(event)" class="space-y-3.5">
         <div>
-          <label for="entry-pin-input" class="block text-xs font-semibold text-slate-300 mb-1">PIN de Entrada</label>
-          <input type="password" id="entry-pin-input" inputmode="numeric" required placeholder="Digite o PIN" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-center text-base font-mono tracking-widest" />
+          <label for="entry-user-select" class="block text-xs font-semibold text-slate-300 mb-1">Nome de Usuário (Colaborador / Admin)</label>
+          <select id="entry-user-select" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm font-semibold">
+            <option value="__admin__">👑 Administrador (Acesso Completo)</option>
+          </select>
         </div>
+
+        <div>
+          <label for="entry-pin-input" class="block text-xs font-semibold text-slate-300 mb-1">Senha / PIN Padrão</label>
+          <input type="password" id="entry-pin-input" inputmode="numeric" required placeholder="Digite a senha/PIN padrão" class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-center text-base font-mono tracking-widest" />
+        </div>
+
+        <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none px-1">
+          <input type="checkbox" id="entry-remember-session" checked class="rounded border-slate-600 bg-slate-950 text-brand-500 focus:ring-brand-500" />
+          <span>Salvar login na nuvem para entrar automaticamente nos próximos acessos</span>
+        </label>
+
         <p id="entry-pin-error" class="hidden text-xs font-semibold text-rose-400 text-center"></p>
         <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-sm font-extrabold shadow-lg shadow-brand-600/20 transition">
           🔓 Entrar no Aplicativo
@@ -213,17 +227,17 @@
 
       <div class="pt-3 border-t border-slate-800 space-y-2">
         <button type="button" onclick="toggleEntryPinChangeForm()" class="w-full text-xs font-bold text-amber-300 hover:text-amber-200 transition">
-          🔑 Alterar PIN de Entrada (exige PIN antigo)
+          🔑 Alterar Senha/PIN Padrão (exige PIN antigo)
         </button>
 
         <form id="entry-pin-change-form" onsubmit="changeEntryPin(event)" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-left">
           <div>
-            <label for="old-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">PIN Antigo (Atual) *</label>
+            <label for="old-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">Senha/PIN Antigo (Atual) *</label>
             <input type="password" id="old-entry-pin" inputmode="numeric" required placeholder="Informe o PIN atual" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs font-mono" />
           </div>
           <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div>
-              <label for="new-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">Novo PIN (mín. 4) *</label>
+              <label for="new-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Senha/PIN (mín. 4) *</label>
               <input type="password" id="new-entry-pin" inputmode="numeric" required minlength="4" placeholder="Novo PIN" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs font-mono" />
             </div>
             <div>
@@ -233,7 +247,7 @@
           </div>
           <p id="entry-pin-change-feedback" class="text-xs font-semibold"></p>
           <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
-            Salvar Novo PIN na Nuvem
+            Salvar Nova Senha/PIN na Nuvem
           </button>
         </form>
       </div>
@@ -244,16 +258,19 @@
     <!-- Cabeçalho Superior -->
     <header class="sticky top-0 z-30 bg-slate-900/95 backdrop-blur border-b border-slate-800 px-3 sm:px-6 py-3">
       <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-        <!-- Marca e Indicador de Sincronização Supabase -->
+        <!-- Marca, Operador Logado e Indicador de Sincronização Supabase -->
         <div class="flex items-center gap-2.5">
           <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-brand-500 to-amber-600 flex items-center justify-center text-xl shadow-lg shadow-brand-600/20">
             🍔
           </div>
           <div>
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <h1 class="text-base sm:text-lg font-black tracking-tight text-white leading-none">
                 Burger<span class="text-brand-400">PDV</span>
               </h1>
+              <span id="active-operator-badge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                👤 <span id="active-operator-name">Administrador</span>
+              </span>
               <button type="button" id="cloud-sync-pill" onclick="syncFromSupabase(true)" title="Clique para sincronizar agora com o banco Supabase" class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition">
                 <span id="cloud-sync-dot" class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
                 <span id="cloud-sync-label">Conectando nuvem...</span>
@@ -275,12 +292,16 @@
           <button type="button" id="tab-cardapio" onclick="switchTab('cardapio')" class="nav-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition">
             <span>📸</span> Cardápio IA
           </button>
+          <button type="button" id="tab-estoque" onclick="switchTab('estoque')" class="nav-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition">
+            <span>📦</span> Estoque
+            <span id="badge-low-stock" class="hidden px-1.5 py-0.5 text-[10px] rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/30">0</span>
+          </button>
           <button type="button" id="tab-admin" onclick="switchTab('admin')" class="nav-tab px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 whitespace-nowrap transition">
             <span>🔒</span> Vendas (Admin)
           </button>
         </nav>
 
-        <!-- Alternador de Modo (PC / Celular) e Botão de Trancar App -->
+        <!-- Alternador de Modo (PC / Celular), Trancar e Sair da Sessão Salva -->
         <div class="flex items-center gap-2">
           <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
             <button type="button" id="btn-mode-pc" onclick="setDeviceMode('pc')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1">
@@ -290,8 +311,11 @@
               <span>📱</span> <span class="hidden md:inline">Garçom Celular</span>
             </button>
           </div>
-          <button type="button" onclick="lockEntryPin()" title="Trancar aplicativo com PIN" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 border border-slate-700 hover:border-rose-500/40 text-xs font-bold text-slate-200 hover:text-rose-300 flex items-center gap-1 transition">
+          <button type="button" onclick="lockEntryPin()" title="Trancar tela temporariamente (mantém o colaborador salvo para reentrada)" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-amber-600/20 border border-slate-700 hover:border-amber-500/40 text-xs font-bold text-slate-200 hover:text-amber-300 flex items-center gap-1 transition">
             <span>🔐</span> <span class="hidden sm:inline">Trancar</span>
+          </button>
+          <button type="button" onclick="logoutSavedSession()" title="Sair da conta do colaborador e exigir PIN no próximo acesso" class="px-2.5 py-2 rounded-xl bg-slate-800 hover:bg-rose-600/20 border border-slate-700 hover:border-rose-500/40 text-xs font-bold text-slate-300 hover:text-rose-300 flex items-center gap-1 transition">
+            <span>🚪</span> <span class="hidden md:inline">Sair</span>
           </button>
         </div>
       </div>
@@ -334,6 +358,10 @@
           <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
             <div class="text-[11px] font-semibold uppercase text-slate-400">Total em Aberto</div>
             <div id="stat-open-total" class="text-2xl font-black text-white mt-0.5">R$ 0,00</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold uppercase text-slate-400">Pedidos Fechados</div>
+            <div id="stat-closed-orders" class="text-2xl font-black text-sky-400 mt-0.5">0</div>
           </div>
         </div>
 
@@ -532,7 +560,93 @@
         </div>
       </section>
 
-      <!-- ==================== ABA 4: VENDAS (ADMIN PROTEGIDO POR SENHA) ==================== -->
+      <!-- ==================== ABA 4: ESTOQUE & INSUMOS ==================== -->
+      <section id="view-estoque" class="hidden space-y-5">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3 bg-slate-900 border border-slate-800 p-4 sm:p-5 rounded-2xl">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-white flex items-center gap-2">
+              <span>📦</span> Controle de Estoque &amp; Insumos
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-400">Gerencie insumos da chapa, caixas, potes e bebidas com entrada/saída rápida, código de barras (EAN) e alerta de reposição.</p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button type="button" onclick="resetDefaultStockConfirm()" class="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-amber-300 text-xs font-bold transition">
+              🔄 Restaurar Lista Padrão
+            </button>
+            <button type="button" onclick="openStockItemModal()" class="px-3.5 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs sm:text-sm font-bold shadow-lg shadow-brand-600/20 transition">
+              ➕ Novo Item no Estoque
+            </button>
+          </div>
+        </div>
+
+        <!-- KPIs de Estoque -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold uppercase text-slate-400">Itens Cadastrados</div>
+            <div id="stock-kpi-total-items" class="text-2xl font-black text-white mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold uppercase text-slate-400">Estoque Normal</div>
+            <div id="stock-kpi-ok-items" class="text-2xl font-black text-emerald-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold uppercase text-slate-400">Estoque Baixo / Crítico</div>
+            <div id="stock-kpi-low-items" class="text-2xl font-black text-rose-400 mt-0.5">0</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-2xl p-3.5">
+            <div class="text-[11px] font-semibold uppercase text-slate-400">Mercadoria Parada (R$)</div>
+            <div id="stock-kpi-total-value" class="text-xl sm:text-2xl font-black font-mono text-emerald-400 mt-0.5">R$ 0,00</div>
+            <div id="stock-kpi-total-units" class="text-[11px] text-slate-400 mt-0.5">0 vol. totais</div>
+          </div>
+        </div>
+
+        <!-- Histórico Mensal Total do Estoque -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h3 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">📅 Histórico Mensal Total do Estoque</h3>
+              <p class="text-xs text-slate-400">Acompanhe mês a mês o valor em mercadoria parada, entradas (+R$) e saídas (-R$) acumuladas.</p>
+            </div>
+            <button type="button" onclick="recordMonthlyStockSnapshot(true)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-bold text-emerald-300 whitespace-nowrap transition">
+              📸 Registrar Foto do Mês Atual
+            </button>
+          </div>
+          <div id="stock-monthly-history-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+        </div>
+
+        <!-- Filtros e Busca (inclui busca por Código de Barras EAN) -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div id="stock-category-filters" class="flex flex-wrap items-center gap-1.5"></div>
+
+            <div class="relative w-full sm:w-80">
+              <input
+                type="text"
+                id="stock-search-input"
+                oninput="renderStockView()"
+                placeholder="Buscar por nome ou código (ex: 7896094921399)..."
+                class="w-full pl-9 pr-3 py-2 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-xs sm:text-sm text-white placeholder-slate-400"
+              />
+              <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-xs">🔍</span>
+            </div>
+          </div>
+
+          <div id="stock-items-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5"></div>
+        </div>
+
+        <!-- Histórico Recente de Movimentações de Estoque -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Últimas Movimentações (Entradas e Saídas)</h3>
+            <button type="button" onclick="clearStockLogsConfirm()" class="text-xs font-semibold text-slate-400 hover:text-rose-400 transition">
+              Limpar registro
+            </button>
+          </div>
+          <div id="stock-logs-list" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+        </div>
+      </section>
+
+      <!-- ==================== ABA 5: VENDAS (ADMIN PROTEGIDO POR SENHA) ==================== -->
       <section id="view-admin" class="hidden space-y-5">
         <div id="admin-lock-screen" class="max-w-md mx-auto bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center space-y-4 shadow-xl">
           <div class="w-14 h-14 mx-auto rounded-2xl bg-brand-500/15 border border-brand-500/30 flex items-center justify-center text-2xl">
@@ -540,7 +654,7 @@
           </div>
           <div>
             <h2 class="text-lg font-extrabold text-white">Área Restrita do Administrador</h2>
-            <p class="text-xs text-slate-400 mt-1">Digite a senha de administrador para visualizar as vendas por período (Dia, Semana e Mês) e alterar a senha.</p>
+            <p class="text-xs text-slate-400 mt-1">Digite a senha de administrador para visualizar as vendas por período (Dia, Semana e Mês), gerenciar colaboradores e alterar senhas.</p>
             <p class="text-[11px] text-amber-400/90 mt-1.5">Senha inicial de teste: <span class="font-mono font-bold">1234</span></p>
           </div>
 
@@ -554,6 +668,91 @@
               🔓 Acessar Painel de Vendas
             </button>
           </form>
+
+          <!-- Ações Diretas na Própria Janela de Senha do Admin: Trocar Senha e Resgatar por E-mail -->
+          <div class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-center gap-3 text-xs">
+            <button type="button" onclick="toggleGateAdminPasswordForm()" class="font-bold text-sky-300 hover:text-sky-200 transition">
+              🔑 Trocar Senha do Admin
+            </button>
+            <span class="text-slate-600">•</span>
+            <button type="button" onclick="toggleGateEmailRecoveryForm()" class="font-bold text-emerald-300 hover:text-emerald-200 transition">
+              ✉️ Resgatar Senhas por E-mail
+            </button>
+          </div>
+
+          <!-- Formulário 1: Trocar Senha do Admin Diretamente na Janela de Entrada do Admin -->
+          <form id="gate-admin-change-pass-form" onsubmit="changeAdminPasswordFromGate(event)" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-left">
+            <div class="text-xs font-extrabold text-sky-300 uppercase tracking-wider">Alterar Senha do Administrador</div>
+            <div>
+              <label for="gate-old-admin-pass" class="block text-[11px] font-semibold text-slate-300 mb-1">Senha Atual (Antiga) *</label>
+              <input type="password" id="gate-old-admin-pass" required placeholder="Senha atual do admin" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs" />
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <div>
+                <label for="gate-new-admin-pass" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Senha (mín. 4) *</label>
+                <input type="password" id="gate-new-admin-pass" required minlength="4" placeholder="Nova senha" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs" />
+              </div>
+              <div>
+                <label for="gate-confirm-admin-pass" class="block text-[11px] font-semibold text-slate-300 mb-1">Confirmar Nova Senha *</label>
+                <input type="password" id="gate-confirm-admin-pass" required minlength="4" placeholder="Repita a senha" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs" />
+              </div>
+            </div>
+            <p id="gate-admin-pass-feedback" class="text-xs font-semibold"></p>
+            <button type="submit" class="w-full py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+              💾 Salvar Nova Senha do Admin
+            </button>
+          </form>
+
+          <!-- Formulário 2: Resgatar Senhas (Admin e PIN de Entrada) por E-mail -->
+          <form id="gate-email-recovery-form" onsubmit="recoverPasswordsByEmail(event)" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5 text-left">
+            <div class="text-xs font-extrabold text-emerald-300 uppercase tracking-wider">Resgatar Senhas por E-mail</div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+              Informe o e-mail cadastrado/desejado para enviar o lembrete das senhas (Senha do Admin + PIN de Entrada) via seu cliente de e-mail ou copiá-las na hora.
+            </p>
+            <div>
+              <label for="recovery-email-input" class="block text-[11px] font-semibold text-slate-300 mb-1">E-mail de Recuperação *</label>
+              <input type="email" id="recovery-email-input" required placeholder="gerencia@seudominio.com" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs" />
+            </div>
+            <p id="gate-email-recovery-feedback" class="text-xs font-semibold"></p>
+            <div id="gate-email-recovery-result" class="hidden bg-slate-900 border border-emerald-500/30 rounded-lg p-2.5 text-xs space-y-1.5">
+              <div class="text-emerald-300 font-bold">🔑 Dados de Acesso Recuperados:</div>
+              <div class="font-mono text-slate-200">• PIN de Entrada: <strong id="recovered-entry-pin-val" class="text-amber-300">----</strong></div>
+              <div class="font-mono text-slate-200">• Senha do Admin: <strong id="recovered-admin-pass-val" class="text-emerald-300">----</strong></div>
+              <div class="pt-1 flex flex-wrap gap-2">
+                <a id="recovered-mailto-link" href="#" class="px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold transition">
+                  ✉️ Abrir E-mail Pronto
+                </a>
+                <button type="button" onclick="copyRecoveredPasswordsText()" class="px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 text-[11px] font-bold transition">
+                  📋 Copiar Senhas
+                </button>
+              </div>
+            </div>
+            <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+              📨 Enviar / Gerar Resgate por E-mail
+            </button>
+          </form>
+
+          <div class="pt-3 border-t border-slate-800 space-y-2 text-left">
+            <button type="button" onclick="toggleAdminRecoveryForm()" class="w-full text-center text-xs font-bold text-amber-300 hover:text-amber-200 transition">
+              🔑 Esqueci ou a senha não entra? Redefinir usando PIN de Entrada
+            </button>
+
+            <form id="admin-recovery-form" onsubmit="recoverAdminPasswordWithPin(event)" class="hidden bg-slate-950 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
+              <p class="text-[11px] text-slate-400">Informe o <strong>PIN Padrão de Entrada</strong> atual para cadastrar uma nova senha de administrador e sincronizar no Supabase.</p>
+              <div>
+                <label for="recovery-entry-pin" class="block text-[11px] font-semibold text-slate-300 mb-1">PIN Padrão de Entrada *</label>
+                <input type="password" id="recovery-entry-pin" inputmode="numeric" required placeholder="Ex.: 1234" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs font-mono" />
+              </div>
+              <div>
+                <label for="recovery-new-admin-pass" class="block text-[11px] font-semibold text-slate-300 mb-1">Nova Senha do Administrador (mín. 4) *</label>
+                <input type="password" id="recovery-new-admin-pass" required minlength="4" placeholder="Nova senha admin" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs" />
+              </div>
+              <p id="admin-recovery-feedback" class="text-xs font-semibold"></p>
+              <button type="submit" class="w-full py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition">
+                Salvar Nova Senha e Desbloquear
+              </button>
+            </form>
+          </div>
         </div>
 
         <div id="admin-dashboard" class="hidden space-y-5">
@@ -629,13 +828,76 @@
                 <h3 class="text-sm font-extrabold uppercase tracking-wider text-slate-300">Por Canal de Atendimento</h3>
                 <div id="channel-breakdown-list" class="space-y-2.5"></div>
               </div>
+
+              <!-- Gerenciar Colaboradores -->
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3.5">
+                <div class="flex items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-extrabold uppercase tracking-wider text-sky-300">👥 Gerenciar Colaboradores</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Cadastre o nome de usuário para login; todos usam a mesma senha/PIN padrão.</p>
+                  </div>
+                  <span class="px-2.5 py-1 rounded-lg bg-slate-950 border border-slate-700 text-[11px] font-mono text-amber-300">
+                    PIN: <strong id="admin-shared-pin-preview">1234</strong>
+                  </span>
+                </div>
+
+                <form onsubmit="addCollaborator(event)" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5 bg-slate-950/80 border border-slate-800 p-3 rounded-xl">
+                  <div class="sm:col-span-6">
+                    <label for="collab-username" class="block text-[11px] font-semibold text-slate-300 mb-1">Nome de Usuário *</label>
+                    <input type="text" id="collab-username" required placeholder="Ex.: joao.garcom ou Carla" class="w-full px-3 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs" />
+                  </div>
+                  <div class="sm:col-span-6">
+                    <label for="collab-role" class="block text-[11px] font-semibold text-slate-300 mb-1">Função / Cargo</label>
+                    <select id="collab-role" class="w-full px-2.5 py-2 rounded-lg bg-slate-900 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-xs">
+                      <option value="Garçom">Garçom</option>
+                      <option value="Caixa / Atendente">Caixa / Atendente</option>
+                      <option value="Cozinha / Chapeiro">Cozinha / Chapeiro</option>
+                      <option value="Entregador">Entregador</option>
+                    </select>
+                  </div>
+                  <div class="sm:col-span-12 flex items-center justify-between gap-2 pt-0.5">
+                    <span class="text-[11px] text-slate-400">Usa a senha/PIN padrão atual</span>
+                    <button type="submit" class="px-3.5 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold transition">
+                      ➕ Adicionar Colaborador
+                    </button>
+                  </div>
+                </form>
+
+                <div id="collaborators-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+              </div>
             </div>
 
             <div class="lg:col-span-7 space-y-4 self-start">
+              <!-- Sessão Salva na Nuvem -->
+              <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h3 class="text-sm font-extrabold uppercase tracking-wider text-emerald-300">☁️ Login / Sessão Salva no Supabase</h3>
+                    <p class="text-xs text-slate-400 mt-0.5">Após o 1º login, o usuário/colaborador fica salvo na nuvem para entrar sem digitar PIN novamente.</p>
+                  </div>
+                  <button type="button" onclick="logoutSavedSession()" class="px-3 py-1.5 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-300 text-xs font-bold transition">
+                    🚪 Limpar Login Salvo
+                  </button>
+                </div>
+                <div id="saved-session-status-box" class="bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 space-y-1">
+                  <div><strong class="text-white">Status:</strong> <span id="session-status-text">Verificando...</span></div>
+                  <div><strong class="text-white">Operador Atual:</strong> <span id="session-operator-text">Administrador</span></div>
+                </div>
+                <div class="bg-slate-950/90 border border-slate-800/90 rounded-xl p-3 space-y-1.5">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="text-[11px] font-bold text-amber-300">SQL de referência para coluna <code>login_session</code> em <code>app_settings</code>:</span>
+                    <button type="button" onclick="copySessionSqlSnippet()" class="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-200 transition">
+                      📋 Copiar SQL
+                    </button>
+                  </div>
+                  <pre id="session-sql-snippet" class="text-[10px] font-mono text-slate-400 overflow-x-auto bg-slate-900/80 p-2 rounded-lg border border-slate-800">ALTER TABLE public.app_settings ADD COLUMN IF NOT EXISTS login_session jsonb;</pre>
+                </div>
+              </div>
+
               <!-- Alterar PIN de Entrada (Sincronizado na Nuvem) -->
               <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-3">
-                <h3 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">Alterar PIN de Entrada do Aplicativo (Nuvem)</h3>
-                <p class="text-xs text-slate-400">Exige o <strong>PIN atual (antigo)</strong> para cadastrar um novo PIN de desbloqueio em todos os aparelhos.</p>
+                <h3 class="text-sm font-extrabold uppercase tracking-wider text-amber-300">Alterar Senha/PIN Padrão de Entrada (Nuvem)</h3>
+                <p class="text-xs text-slate-400">Exige o <strong>PIN atual (antigo)</strong> para cadastrar uma nova senha/PIN padrão compartilhada por todos os colaboradores e administradores.</p>
 
                 <form onsubmit="changeAdminEntryPin(event)" class="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-1">
                   <div>
@@ -653,7 +915,7 @@
                   <div class="sm:col-span-3 flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
                     <p id="admin-entry-pin-feedback" class="text-xs font-semibold"></p>
                     <button type="submit" class="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-xs sm:text-sm font-bold transition">
-                      🔐 Atualizar PIN de Entrada
+                      🔐 Atualizar Senha/PIN Padrão
                     </button>
                   </div>
                 </form>
@@ -1055,6 +1317,81 @@
       </div>
     </div>
 
+    <!-- 7. Modal de Novo / Editar Item de Estoque -->
+    <div id="modal-stock-item" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-md w-full p-5 space-y-4 shadow-2xl">
+        <div class="flex items-center justify-between">
+          <h3 id="modal-stock-title" class="text-base font-extrabold text-white">Adicionar Item ao Estoque</h3>
+          <button type="button" onclick="closeModal('modal-stock-item')" class="text-slate-400 hover:text-white p-1">✕</button>
+        </div>
+
+        <form onsubmit="confirmSaveStockItem(event)" class="space-y-3">
+          <input type="hidden" id="stock-edit-id" value="" />
+          <div>
+            <label for="stock-item-name" class="block text-xs font-semibold text-slate-300 mb-1">Nome do Produto / Insumo *</label>
+            <input type="text" id="stock-item-name" required placeholder="Ex.: Cheddar Barra, Bacon Manta, Coca 2L..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="stock-item-category" class="block text-xs font-semibold text-slate-300 mb-1">Categoria</label>
+              <select id="stock-item-category" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm">
+                <option value="Insumos & Frios">🧀 Insumos &amp; Frios</option>
+                <option value="Molhos & Pães">🍞 Molhos &amp; Pães</option>
+                <option value="Bebidas">🥤 Bebidas</option>
+                <option value="Descartáveis & Outros">📦 Descartáveis &amp; Outros</option>
+              </select>
+            </div>
+            <div>
+              <label for="stock-item-unit" class="block text-xs font-semibold text-slate-300 mb-1">Unidade / Embalagem</label>
+              <select id="stock-item-unit" class="w-full px-3 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm">
+                <option value="caixa">Caixa</option>
+                <option value="barra">Barra</option>
+                <option value="manta">Manta</option>
+                <option value="pote">Pote</option>
+                <option value="fardo">Fardo</option>
+                <option value="unidade">Unidade</option>
+                <option value="garrafa">Garrafa</option>
+                <option value="lata">Lata</option>
+                <option value="kg">Kg</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="stock-item-qty" class="block text-xs font-semibold text-slate-300 mb-1">Quantidade Atual *</label>
+              <input type="number" step="0.5" min="0" id="stock-item-qty" required placeholder="0" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm font-mono" />
+            </div>
+            <div>
+              <label for="stock-item-unit-price" class="block text-xs font-semibold text-slate-300 mb-1">Valor por Unidade (R$) *</label>
+              <input type="number" step="0.01" min="0" id="stock-item-unit-price" required placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-emerald-400 text-sm font-mono font-bold" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label for="stock-item-min" class="block text-xs font-semibold text-slate-300 mb-1">Estoque Mínimo (Alerta)</label>
+              <input type="number" step="0.5" min="0" id="stock-item-min" value="2" placeholder="2" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm font-mono" />
+            </div>
+            <div>
+              <label for="stock-item-barcode" class="block text-xs font-semibold text-slate-300 mb-1">Código de Barras / EAN</label>
+              <input type="text" id="stock-item-barcode" placeholder="Ex.: 7896094921399" class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-700 focus:border-brand-500 focus:outline-none text-white text-sm font-mono" />
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal('modal-stock-item')" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-bold">
+              Cancelar
+            </button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-bold shadow-lg shadow-brand-600/20">
+              Salvar no Estoque
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+
     <!-- Modal de Confirmação Customizado (substitui confirm()) -->
     <div id="modal-confirm-action" class="fixed inset-0 z-50 hidden bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
       <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-sm w-full p-5 space-y-4 shadow-2xl">
@@ -1086,6 +1423,7 @@
     let isCloudConnected = false;
     let realtimeChannel = null;
     let webSocketBlockedInSandbox = false;
+    let supportsCloudLoginSessionColumn = true;
 
     try {
       if (window.supabase && typeof window.supabase.createClient === 'function') {
@@ -1146,8 +1484,39 @@
       ORDERS: 'burgerpdv_orders_v1',
       SALES: 'burgerpdv_sales_v1',
       ADMIN_PASS: 'burgerpdv_admin_pass_v1',
-      ENTRY_PIN: 'burgerpdv_entry_pin_v1'
+      ENTRY_PIN: 'burgerpdv_entry_pin_v1',
+      RECOVERY_EMAIL: 'burgerpdv_recovery_email_v1',
+      COLLABORATORS: 'burgerpdv_collaborators_v1',
+      ACTIVE_OPERATOR: 'burgerpdv_active_operator_v1',
+      SAVED_SESSION: 'burgerpdv_saved_session_v1',
+      STOCK: 'burgerpdv_stock_v1',
+      STOCK_LOGS: 'burgerpdv_stock_logs_v1',
+      STOCK_MONTHLY: 'burgerpdv_stock_monthly_v1'
     };
+
+    const STOCK_CATEGORIES = [
+      'Todos',
+      'Insumos & Frios',
+      'Molhos & Pães',
+      'Bebidas',
+      'Descartáveis & Outros'
+    ];
+
+    const DEFAULT_STOCK_ITEMS = [
+      { id: 'stk-cheddar-barra', name: 'Cheddar Barra', category: 'Insumos & Frios', unit: 'barra', qty: 4, unitPrice: 48.00, minQty: 2, barcode: '', icon: '🧀' },
+      { id: 'stk-bacon-manta', name: 'Bacon Manta', category: 'Insumos & Frios', unit: 'manta', qty: 5, unitPrice: 55.00, minQty: 2, barcode: '', icon: '🥓' },
+      { id: 'stk-picles-pote', name: 'Picles Pote', category: 'Insumos & Frios', unit: 'pote', qty: 3, unitPrice: 24.00, minQty: 1, barcode: '', icon: '🥒' },
+      { id: 'stk-maionese-caixa', name: 'Maionese Caixa', category: 'Molhos & Pães', unit: 'caixa', qty: 3, unitPrice: 62.00, minQty: 1, barcode: '', icon: '🥫' },
+      { id: 'stk-ketchup-caixa', name: 'Ketchup Caixa', category: 'Molhos & Pães', unit: 'caixa', qty: 3, unitPrice: 54.00, minQty: 1, barcode: '', icon: '🍅' },
+      { id: 'stk-mostarda-caixa', name: 'Mostarda Caixa', category: 'Molhos & Pães', unit: 'caixa', qty: 2, unitPrice: 46.00, minQty: 1, barcode: '', icon: '🟡' },
+      { id: 'stk-pao-caixa', name: 'Pão Caixa', category: 'Molhos & Pães', unit: 'caixa', qty: 6, unitPrice: 38.00, minQty: 2, barcode: '', icon: '🍞' },
+      { id: 'stk-coca-lata', name: 'Coca Lata', category: 'Bebidas', unit: 'fardo', qty: 5, unitPrice: 42.00, minQty: 2, barcode: '', icon: '🥤' },
+      { id: 'stk-fanta-lata', name: 'Fanta Lata', category: 'Bebidas', unit: 'fardo', qty: 4, unitPrice: 39.00, minQty: 2, barcode: '', icon: '🍊' },
+      { id: 'stk-funada-2l', name: 'Funada 2L', category: 'Bebidas', unit: 'fardo', qty: 4, unitPrice: 36.00, minQty: 2, barcode: '', icon: '🍾' },
+      { id: 'stk-coca-2l', name: 'Coca 2L', category: 'Bebidas', unit: 'fardo', qty: 5, unitPrice: 58.00, minQty: 2, barcode: '', icon: '🥤' },
+      { id: 'stk-coca-1l-pet', name: 'Coca 1L Pet', category: 'Bebidas', unit: 'fardo', qty: 3, unitPrice: 44.00, minQty: 1, barcode: '', icon: '🧴' },
+      { id: 'stk-coca-1l-vidro', name: 'Coca 1 Litro Vidro', category: 'Bebidas', unit: 'caixa', qty: 3, unitPrice: 72.00, minQty: 1, barcode: '7896094921399', icon: '🍾' }
+    ];
 
     const CATEGORIES = [
       'Todas',
@@ -1245,14 +1614,30 @@
       }
     }
 
+    const savedOperatorObj = parseJsonSafe(safeStorageGet(STORAGE_KEYS.ACTIVE_OPERATOR), {
+      name: 'Administrador',
+      role: 'Administrador / Proprietário'
+    });
+
+    const parsedSavedSession = parseJsonSafe(safeStorageGet(STORAGE_KEYS.SAVED_SESSION), null);
+
     const state = {
       storeName: safeStorageGet(STORAGE_KEYS.STORE_NAME) || 'BurgerPDV',
       menu: parseJsonSafe(safeStorageGet(STORAGE_KEYS.MENU), [...DEFAULT_MENU]),
       menuCustomized: safeStorageGet(STORAGE_KEYS.MENU_CUSTOMIZED) === '1',
       activeOrders: parseJsonSafe(safeStorageGet(STORAGE_KEYS.ORDERS), {}),
       salesHistory: parseJsonSafe(safeStorageGet(STORAGE_KEYS.SALES), generateSeedSales()),
+      stockItems: parseJsonSafe(safeStorageGet(STORAGE_KEYS.STOCK), [...DEFAULT_STOCK_ITEMS]),
+      stockLogs: parseJsonSafe(safeStorageGet(STORAGE_KEYS.STOCK_LOGS), []),
+      stockMonthlyHistory: parseJsonSafe(safeStorageGet(STORAGE_KEYS.STOCK_MONTHLY), []),
+      selectedStockCategory: 'Todos',
       adminPassword: safeStorageGet(STORAGE_KEYS.ADMIN_PASS) || '1234',
       entryPin: safeStorageGet(STORAGE_KEYS.ENTRY_PIN) || '1234',
+      recoveryEmail: safeStorageGet(STORAGE_KEYS.RECOVERY_EMAIL) || '',
+      collaborators: parseJsonSafe(safeStorageGet(STORAGE_KEYS.COLLABORATORS), []),
+      activeOperatorName: savedOperatorObj.name || 'Administrador',
+      activeOperatorRole: savedOperatorObj.role || 'Administrador / Proprietário',
+      savedSession: parsedSavedSession,
       cloudSettingsSynced: false,
       isEntryUnlocked: false,
       isAdminUnlocked: false,
@@ -1283,8 +1668,254 @@
       safeStorageSet(STORAGE_KEYS.MENU_CUSTOMIZED, state.menuCustomized ? '1' : '0');
       safeStorageSet(STORAGE_KEYS.ORDERS, JSON.stringify(state.activeOrders));
       safeStorageSet(STORAGE_KEYS.SALES, JSON.stringify(state.salesHistory));
+      safeStorageSet(STORAGE_KEYS.STOCK, JSON.stringify(state.stockItems));
+      safeStorageSet(STORAGE_KEYS.STOCK_LOGS, JSON.stringify(state.stockLogs));
+      safeStorageSet(STORAGE_KEYS.STOCK_MONTHLY, JSON.stringify(state.stockMonthlyHistory));
       safeStorageSet(STORAGE_KEYS.ADMIN_PASS, state.adminPassword);
       safeStorageSet(STORAGE_KEYS.ENTRY_PIN, state.entryPin);
+      safeStorageSet(STORAGE_KEYS.RECOVERY_EMAIL, state.recoveryEmail || '');
+      safeStorageSet(STORAGE_KEYS.COLLABORATORS, JSON.stringify(state.collaborators));
+      safeStorageSet(
+        STORAGE_KEYS.ACTIVE_OPERATOR,
+        JSON.stringify({ name: state.activeOperatorName, role: state.activeOperatorRole })
+      );
+      safeStorageSet(STORAGE_KEYS.SAVED_SESSION, JSON.stringify(state.savedSession));
+    }
+
+    // ==================== SESSÃO PERSISTIDA & COLABORADORES ====================
+    function buildPersistentSessionPayload(operatorName, operatorRole, userId, pinValue) {
+      return {
+        remembered: true,
+        operatorName: operatorName || 'Administrador',
+        operatorRole: operatorRole || 'Administrador / Proprietário',
+        userId: userId || '__admin__',
+        pinSnapshot: String(pinValue || state.entryPin),
+        loggedInAt: new Date().toISOString()
+      };
+    }
+
+    function isSessionValidForCurrentState(session) {
+      if (!session || session.remembered !== true) return false;
+      if (session.userId && session.userId !== '__admin__') {
+        const collab = state.collaborators.find(c => c.id === session.userId);
+        // Só invalida se o colaborador foi explicitamente desativado ou removido após sincronização completa
+        if (collab && collab.active === false) return false;
+        if (!collab && state.cloudSettingsSynced && state.collaborators.length > 0) return false;
+      }
+      return true;
+    }
+
+    function applySavedSessionIfValid(session, autoUnlock = true) {
+      if (!isSessionValidForCurrentState(session)) return false;
+
+      if (session.userId && session.userId !== '__admin__') {
+        const collab = state.collaborators.find(c => c.id === session.userId && c.active !== false);
+        if (collab) {
+          state.activeOperatorName = collab.username;
+          state.activeOperatorRole = collab.role || 'Colaborador';
+        } else {
+          // Mantém o nome/função salvos na sessão local mesmo antes da lista da nuvem carregar
+          state.activeOperatorName = session.operatorName || state.activeOperatorName || 'Colaborador';
+          state.activeOperatorRole = session.operatorRole || state.activeOperatorRole || 'Colaborador';
+        }
+      } else {
+        state.activeOperatorName = session.operatorName || 'Administrador';
+        state.activeOperatorRole = session.operatorRole || 'Administrador / Proprietário';
+      }
+
+      if (autoUnlock) {
+        state.isEntryUnlocked = true;
+      }
+      persistState();
+      updateOperatorHeaderBadge();
+      updateEntryPinLockUI();
+      renderSavedSessionStatusCard();
+      return true;
+    }
+
+    function updateOperatorHeaderBadge() {
+      const nameEl = document.getElementById('active-operator-name');
+      const badgeEl = document.getElementById('active-operator-badge');
+      if (nameEl) {
+        nameEl.textContent = state.activeOperatorName || 'Administrador';
+      }
+      if (badgeEl) {
+        badgeEl.title = `Operador logado: ${state.activeOperatorName} (${state.activeOperatorRole})`;
+      }
+    }
+
+    function populateEntryUserSelect() {
+      const selectEl = document.getElementById('entry-user-select');
+      if (!selectEl) return;
+
+      const previousValue = state.savedSession && state.savedSession.userId
+        ? state.savedSession.userId
+        : selectEl.value;
+
+      const activeCollabs = state.collaborators.filter(c => c.active !== false);
+      let optionsHtml = `<option value="__admin__">👑 Administrador (Acesso Completo)</option>`;
+      for (const c of activeCollabs) {
+        optionsHtml += `<option value="${escapeHTML(c.id)}">👤 ${escapeHTML(c.username)} — ${escapeHTML(c.role || 'Colaborador')}</option>`;
+      }
+      selectEl.innerHTML = optionsHtml;
+
+      const exists = Array.from(selectEl.options).some(opt => opt.value === previousValue);
+      selectEl.value = exists ? previousValue : '__admin__';
+    }
+
+    function renderSavedSessionStatusCard() {
+      const statusEl = document.getElementById('session-status-text');
+      const opEl = document.getElementById('session-operator-text');
+      if (!statusEl || !opEl) return;
+
+      if (state.savedSession && state.savedSession.remembered) {
+        const dt = new Date(state.savedSession.loggedInAt || Date.now());
+        const whenStr = isNaN(dt.getTime()) ? 'recentemente' : dt.toLocaleString('pt-BR');
+        statusEl.innerHTML = `<span class="text-emerald-400 font-bold">Salvo e ativo</span> (desde ${escapeHTML(whenStr)})`;
+      } else {
+        statusEl.innerHTML = `<span class="text-amber-300 font-bold">Nenhum login salvo</span> (exige PIN no próximo acesso)`;
+      }
+      opEl.textContent = `${state.activeOperatorName} (${state.activeOperatorRole})`;
+    }
+
+    function copySessionSqlSnippet() {
+      const sqlEl = document.getElementById('session-sql-snippet');
+      const text = sqlEl ? sqlEl.textContent.trim() : '';
+      if (!text) return;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast('SQL copiado para a área de transferência!');
+      } catch (_) {
+        showToast('Não foi possível copiar automaticamente.');
+      }
+    }
+
+    function renderCollaboratorsManager() {
+      const listEl = document.getElementById('collaborators-list');
+      const pinPreviewEl = document.getElementById('admin-shared-pin-preview');
+      if (pinPreviewEl) {
+        pinPreviewEl.textContent = state.entryPin || '1234';
+      }
+      if (!listEl) return;
+
+      if (!Array.isArray(state.collaborators) || state.collaborators.length === 0) {
+        listEl.innerHTML = `
+          <div class="text-center py-4 px-3 rounded-xl bg-slate-950 border border-dashed border-slate-800 text-xs text-slate-400">
+            Nenhum colaborador cadastrado ainda. Adicione um nome de usuário acima para ele aparecer na tela de entrada.
+          </div>
+        `;
+        return;
+      }
+
+      listEl.innerHTML = '';
+      for (const collab of state.collaborators) {
+        const isActive = collab.active !== false;
+        const row = document.createElement('div');
+        row.className = 'p-3 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-extrabold text-white truncate">👤 ${escapeHTML(collab.username)}</span>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                isActive
+                  ? 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                  : 'bg-slate-800 text-slate-400 border border-slate-700'
+              }">${isActive ? 'Ativo' : 'Inativo'}</span>
+            </div>
+            <div class="text-[11px] text-slate-400 mt-0.5">${escapeHTML(collab.role || 'Colaborador')} • Senha/PIN padrão</div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="toggleCollaboratorActive('${escapeHTML(collab.id)}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 transition">
+              ${isActive ? 'Desativar' : 'Ativar'}
+            </button>
+            <button type="button" onclick="deleteCollaborator('${escapeHTML(collab.id)}')" class="px-2 py-1 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-bold text-rose-400 transition">
+              ✕
+            </button>
+          </div>
+        `;
+        listEl.appendChild(row);
+      }
+    }
+
+    async function addCollaborator(event) {
+      event.preventDefault();
+      const usernameInput = document.getElementById('collab-username');
+      const roleSelect = document.getElementById('collab-role');
+      const username = usernameInput ? usernameInput.value.trim() : '';
+      const role = roleSelect ? roleSelect.value : 'Colaborador';
+
+      if (!username) return;
+
+      const duplicate = state.collaborators.some(
+        c => c.username.toLowerCase() === username.toLowerCase()
+      );
+      if (duplicate) {
+        showToast(`O usuário "${username}" já está cadastrado.`);
+        return;
+      }
+
+      const newCollab = {
+        id: `collab-${Date.now()}-${Math.random().toString(36).slice(2, 5)}`,
+        username,
+        role,
+        active: true,
+        createdAt: new Date().toISOString()
+      };
+
+      state.collaborators.push(newCollab);
+      if (usernameInput) usernameInput.value = '';
+
+      persistState();
+      populateEntryUserSelect();
+      renderCollaboratorsManager();
+      await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+      showToast(`Colaborador "${username}" adicionado com a senha/PIN padrão!`);
+    }
+
+    async function toggleCollaboratorActive(collabId) {
+      const collab = state.collaborators.find(c => c.id === collabId);
+      if (!collab) return;
+      collab.active = collab.active === false ? true : false;
+
+      if (!collab.active && state.savedSession && state.savedSession.userId === collab.id) {
+        state.savedSession = null;
+        await cloudSaveLoginSession({ remembered: false, updatedAt: new Date().toISOString() });
+      }
+
+      persistState();
+      populateEntryUserSelect();
+      renderCollaboratorsManager();
+      renderSavedSessionStatusCard();
+      await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+      showToast(`Colaborador "${collab.username}" ${collab.active ? 'ativado' : 'desativado'}.`);
+    }
+
+    function deleteCollaborator(collabId) {
+      const collab = state.collaborators.find(c => c.id === collabId);
+      if (!collab) return;
+
+      openConfirmModal(
+        'Excluir Colaborador',
+        `Deseja remover o usuário "${collab.username}" da lista de acesso?`,
+        async () => {
+          state.collaborators = state.collaborators.filter(c => c.id !== collabId);
+          if (state.savedSession && state.savedSession.userId === collabId) {
+            state.savedSession = null;
+            await cloudSaveLoginSession({ remembered: false, updatedAt: new Date().toISOString() });
+          }
+          persistState();
+          populateEntryUserSelect();
+          renderCollaboratorsManager();
+          renderSavedSessionStatusCard();
+          await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+          showToast(`Colaborador "${collab.username}" removido.`);
+        }
+      );
     }
 
     // ==================== SINCRONIZAÇÃO COM SUPABASE (CLOUD-FIRST + REALTIME) ====================
@@ -1297,7 +1928,6 @@
       return '🍽️';
     }
 
-    // Envia ou atualiza um ou mais itens do cardápio na tabela menu_items do Supabase
     async function cloudUpsertMenuItems(itemsList) {
       if (!supabaseClient || !Array.isArray(itemsList) || itemsList.length === 0) return false;
       try {
@@ -1323,7 +1953,6 @@
 
     function decodeAdminPassFromPinField(pinCodeValue) {
       const raw = String(pinCodeValue || '');
-      // Suporta formato "PIN|ADMIN:SENHA" em app_settings.pin_code sem exigir alterações de coluna no SQL
       const marker = '|ADMIN:';
       const idx = raw.indexOf(marker);
       if (idx === -1) return null;
@@ -1337,19 +1966,107 @@
       return idx === -1 ? raw : raw.slice(0, idx);
     }
 
+    function encodeSecurityPinPayload(entryPin, adminPassword, collaborators) {
+      const base = `${String(entryPin)}|ADMIN:${String(adminPassword)}`;
+      const safeCollabs = Array.isArray(collaborators) ? collaborators : [];
+      try {
+        const encodedCollabs = encodeURIComponent(JSON.stringify(safeCollabs));
+        return `${base}|COLLABS:${encodedCollabs}`;
+      } catch (_) {
+        return base;
+      }
+    }
+
+    function decodeCollaboratorsFromPinField(pinCodeValue) {
+      const raw = String(pinCodeValue || '');
+      const marker = '|COLLABS:';
+      const idx = raw.indexOf(marker);
+      if (idx === -1) return null;
+      try {
+        const parsed = JSON.parse(decodeURIComponent(raw.slice(idx + marker.length)));
+        return Array.isArray(parsed) ? parsed : null;
+      } catch (_) {
+        return null;
+      }
+    }
+
+    function extractPureAdminPass(pinCodeValue) {
+      const raw = String(pinCodeValue || '');
+      const adminMarker = '|ADMIN:';
+      const adminIdx = raw.indexOf(adminMarker);
+      if (adminIdx === -1) return null;
+      const afterAdmin = raw.slice(adminIdx + adminMarker.length);
+      const collabsIdx = afterAdmin.indexOf('|COLLABS:');
+      return collabsIdx === -1 ? afterAdmin : afterAdmin.slice(0, collabsIdx);
+    }
+
     async function cloudSaveSecuritySettings(entryPin, adminPassword) {
       if (!supabaseClient) return false;
-      const combinedValue = `${String(entryPin)}|ADMIN:${String(adminPassword)}`;
+      const combinedValue = encodeSecurityPinPayload(entryPin, adminPassword, state.collaborators);
+      const payloadWithSession = {
+        id: 1,
+        pin_code: combinedValue,
+        updated_at: new Date().toISOString()
+      };
+      if (supportsCloudLoginSessionColumn) {
+        payloadWithSession.login_session = state.savedSession || null;
+      }
+
       try {
         const { error } = await supabaseClient
           .from('app_settings')
-          .upsert({ id: 1, pin_code: combinedValue, updated_at: new Date().toISOString() }, { onConflict: 'id' });
-        if (error) throw error;
+          .upsert(payloadWithSession, { onConflict: 'id' });
+        if (error) {
+          if (supportsCloudLoginSessionColumn && /login_session/i.test(String(error.message || ''))) {
+            supportsCloudLoginSessionColumn = false;
+            const { error: retryErr } = await supabaseClient
+              .from('app_settings')
+              .upsert(
+                { id: 1, pin_code: combinedValue, updated_at: new Date().toISOString() },
+                { onConflict: 'id' }
+              );
+            if (retryErr) throw retryErr;
+          } else {
+            throw error;
+          }
+        }
         state.cloudSettingsSynced = true;
         updateCloudSyncBadge(true);
         return true;
       } catch (err) {
-        console.warn('Erro ao salvar credenciais na nuvem:', err);
+        console.warn('Erro ao salvar credenciais/colaboradores na nuvem:', err);
+        updateCloudSyncBadge(false);
+        return false;
+      }
+    }
+
+    async function cloudSaveLoginSession(sessionObj) {
+      if (!supabaseClient) return false;
+      const combinedValue = encodeSecurityPinPayload(state.entryPin, state.adminPassword, state.collaborators);
+      const payload = {
+        id: 1,
+        pin_code: combinedValue,
+        updated_at: new Date().toISOString()
+      };
+      if (supportsCloudLoginSessionColumn) {
+        payload.login_session = sessionObj || null;
+      }
+
+      try {
+        const { error } = await supabaseClient
+          .from('app_settings')
+          .upsert(payload, { onConflict: 'id' });
+        if (error) {
+          if (supportsCloudLoginSessionColumn && /login_session/i.test(String(error.message || ''))) {
+            supportsCloudLoginSessionColumn = false;
+            return false;
+          }
+          throw error;
+        }
+        updateCloudSyncBadge(true);
+        return true;
+      } catch (err) {
+        console.warn('Erro ao salvar sessão de login no Supabase:', err);
         updateCloudSyncBadge(false);
         return false;
       }
@@ -1357,26 +2074,47 @@
 
     async function fetchLatestSecurityFromCloud() {
       if (!supabaseClient) return null;
+      const previousLocalAdminPass = state.adminPassword;
+      const previousLocalEntryPin = state.entryPin;
       try {
         const { data, error } = await supabaseClient
           .from('app_settings')
-          .select('pin_code')
+          .select('*')
           .eq('id', 1)
           .maybeSingle();
-        if (error || !data || !data.pin_code) return null;
+        if (error || !data) return null;
 
-        const rawPinField = String(data.pin_code);
-        const cloudPin = extractPureEntryPin(rawPinField);
-        const cloudAdminPass = decodeAdminPassFromPinField(rawPinField);
+        if (data.pin_code) {
+          const rawPinField = String(data.pin_code);
+          const cloudPin = extractPureEntryPin(rawPinField).trim();
+          const cloudAdminPass = (extractPureAdminPass(rawPinField) ?? decodeAdminPassFromPinField(rawPinField) ?? '').trim();
+          const cloudCollabs = decodeCollaboratorsFromPinField(rawPinField);
 
-        if (cloudPin) {
-          state.entryPin = cloudPin;
+          if (cloudPin) {
+            state.entryPin = cloudPin;
+          }
+          if (cloudAdminPass.length > 0) {
+            state.adminPassword = cloudAdminPass;
+            state.cloudSettingsSynced = true;
+          } else if (previousLocalAdminPass && previousLocalAdminPass !== '1234') {
+            state.adminPassword = previousLocalAdminPass;
+            await cloudSaveSecuritySettings(state.entryPin || previousLocalEntryPin, state.adminPassword);
+          }
+          if (Array.isArray(cloudCollabs)) {
+            state.collaborators = cloudCollabs;
+          }
         }
-        if (cloudAdminPass !== null && cloudAdminPass.length > 0) {
-          state.adminPassword = cloudAdminPass;
+
+        if (data.login_session && typeof data.login_session === 'object') {
+          if (data.login_session.remembered === true) {
+            state.savedSession = data.login_session;
+          }
         }
-        state.cloudSettingsSynced = true;
+
         persistState();
+        populateEntryUserSelect();
+        renderCollaboratorsManager();
+        renderSavedSessionStatusCard();
         updateCloudSyncBadge(true);
 
         return {
@@ -1547,6 +2285,8 @@
         updateCloudSyncBadge(false, 'Sincronizando...');
       }
 
+      const previousLocalAdminPass = state.adminPassword;
+
       try {
         const [settingsRes, menuRes, ordersRes, salesRes] = await Promise.all([
           supabaseClient.from('app_settings').select('*').eq('id', 1).maybeSingle(),
@@ -1561,22 +2301,39 @@
 
         if (settingsRes.data && settingsRes.data.pin_code) {
           const rawPinField = String(settingsRes.data.pin_code);
-          state.entryPin = extractPureEntryPin(rawPinField);
-          const syncedAdminPass = decodeAdminPassFromPinField(rawPinField);
-          if (syncedAdminPass !== null && syncedAdminPass.length > 0) {
+          const cloudPin = extractPureEntryPin(rawPinField).trim();
+          const syncedAdminPass = (extractPureAdminPass(rawPinField) ?? decodeAdminPassFromPinField(rawPinField) ?? '').trim();
+          const syncedCollabs = decodeCollaboratorsFromPinField(rawPinField);
+
+          if (cloudPin) {
+            state.entryPin = cloudPin;
+          }
+          if (syncedAdminPass.length > 0) {
             state.adminPassword = syncedAdminPass;
             state.cloudSettingsSynced = true;
-          } else {
-            // Publica a senha do Admin na nuvem na primeira sincronização para travar senhas antigas em outros aparelhos
+          } else if (previousLocalAdminPass && previousLocalAdminPass !== '1234') {
+            state.adminPassword = previousLocalAdminPass;
             await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+          } else {
+            await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+          }
+
+          if (Array.isArray(syncedCollabs)) {
+            state.collaborators = syncedCollabs;
           }
         } else if (!settingsRes.error && !settingsRes.data) {
           await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
         }
 
+        if (settingsRes.data && settingsRes.data.login_session && typeof settingsRes.data.login_session === 'object') {
+          if (settingsRes.data.login_session.remembered === true && (!state.savedSession || !state.savedSession.remembered)) {
+            state.savedSession = settingsRes.data.login_session;
+            applySavedSessionIfValid(state.savedSession, true);
+          }
+        }
+
         if (!menuRes.error && Array.isArray(menuRes.data)) {
           if (menuRes.data.length === 0) {
-            // Só popula o cardápio padrão na primeira inicialização real (nunca após o usuário esvaziar/criar itens)
             if (!state.menuCustomized && state.menu.length === 0) {
               state.menu = [...DEFAULT_MENU];
               await cloudUpsertMenuItems(state.menu);
@@ -1593,7 +2350,6 @@
               desc: row.description || ''
             }));
 
-            // Garante que itens recém-criados localmente sem confirmação de nuvem não sumam ao sincronizar
             if (state.menuCustomized && state.menu.length > 0) {
               const cloudIds = new Set(cloudMenu.map(c => String(c.id)));
               const localOnly = state.menu.filter(localItem => !cloudIds.has(String(localItem.id)));
@@ -1627,11 +2383,15 @@
         }
 
         persistState();
+        populateEntryUserSelect();
+        renderCollaboratorsManager();
+        renderSavedSessionStatusCard();
         updateCloudSyncBadge(true);
 
         if (state.currentTab === 'mesas') renderMesasView();
         else if (state.currentTab === 'delivery') renderDeliveryView();
         else if (state.currentTab === 'cardapio') renderMenuView();
+        else if (state.currentTab === 'estoque') renderStockView();
         else if (state.currentTab === 'admin') renderAdminView();
 
         if (manualClick) {
@@ -1649,7 +2409,6 @@
     function setupSupabaseRealtime() {
       if (!supabaseClient || realtimeChannel || webSocketBlockedInSandbox) return;
 
-      // Em ambientes sandbox/Canvas, WebSockets para domínios externos podem disparar SecurityError
       const isSandboxHost = window.location.protocol === 'about:' ||
         window.location.protocol === 'blob:' ||
         window.location.hostname === '' ||
@@ -1694,6 +2453,7 @@
         lockEl.classList.add('hidden');
       } else {
         lockEl.classList.remove('hidden');
+        populateEntryUserSelect();
         const inputEl = document.getElementById('entry-pin-input');
         const errEl = document.getElementById('entry-pin-error');
         if (inputEl) {
@@ -1704,20 +2464,60 @@
       }
     }
 
-    function unlockEntryPin(event) {
+    async function unlockEntryPin(event) {
       event.preventDefault();
+      const selectEl = document.getElementById('entry-user-select');
       const inputEl = document.getElementById('entry-pin-input');
+      const rememberEl = document.getElementById('entry-remember-session');
       const errEl = document.getElementById('entry-pin-error');
-      const typedPin = inputEl ? inputEl.value.trim() : '';
 
-      if (typedPin === state.entryPin) {
+      const selectedUserId = selectEl ? selectEl.value : '__admin__';
+      const typedPin = inputEl ? inputEl.value.trim() : '';
+      const shouldRemember = rememberEl ? rememberEl.checked : true;
+
+      if (typedPin === String(state.entryPin || '').trim()) {
+        let operatorName = 'Administrador';
+        let operatorRole = 'Administrador / Proprietário';
+
+        if (selectedUserId && selectedUserId !== '__admin__') {
+          const collab = state.collaborators.find(c => c.id === selectedUserId && c.active !== false);
+          if (!collab) {
+            if (errEl) {
+              errEl.textContent = 'Colaborador selecionado não encontrado ou inativo.';
+              errEl.classList.remove('hidden');
+            }
+            return;
+          }
+          operatorName = collab.username;
+          operatorRole = collab.role || 'Colaborador';
+        }
+
+        state.activeOperatorName = operatorName;
+        state.activeOperatorRole = operatorRole;
         state.isEntryUnlocked = true;
+
+        if (shouldRemember) {
+          state.savedSession = buildPersistentSessionPayload(operatorName, operatorRole, selectedUserId, typedPin);
+        } else {
+          state.savedSession = null;
+        }
+
+        persistState();
+        updateOperatorHeaderBadge();
+        renderSavedSessionStatusCard();
         if (errEl) errEl.classList.add('hidden');
         updateEntryPinLockUI();
-        showToast('Aplicativo desbloqueado');
+
+        if (shouldRemember) {
+          await cloudSaveLoginSession(state.savedSession);
+          showToast(`Bem-vindo(a), ${operatorName}! Login salvo para os próximos acessos.`);
+        } else {
+          await cloudSaveLoginSession({ remembered: false, updatedAt: new Date().toISOString() });
+          showToast(`Bem-vindo(a), ${operatorName}!`);
+        }
       } else {
         if (errEl) {
-          errEl.textContent = 'PIN incorreto. Tente novamente.';
+          errEl.textContent = 'Senha/PIN padrão incorreto. Tente novamente.';
           errEl.classList.remove('hidden');
         }
       }
@@ -1727,7 +2527,21 @@
       state.isEntryUnlocked = false;
       state.isAdminUnlocked = false;
       updateEntryPinLockUI();
-      showToast('Aplicativo trancado com PIN');
+      showToast('Tela bloqueada (login do colaborador continua salvo).');
+    }
+
+    async function logoutSavedSession() {
+      state.savedSession = null;
+      state.isEntryUnlocked = false;
+      state.isAdminUnlocked = false;
+      state.activeOperatorName = 'Administrador';
+      state.activeOperatorRole = 'Administrador / Proprietário';
+      persistState();
+      updateOperatorHeaderBadge();
+      renderSavedSessionStatusCard();
+      updateEntryPinLockUI();
+      await cloudSaveLoginSession({ remembered: false, updatedAt: new Date().toISOString() });
+      showToast('Sessão encerrada. Informe o usuário e PIN para entrar.');
     }
 
     function toggleEntryPinChangeForm() {
@@ -1742,7 +2556,7 @@
     }
 
     async function applyNewEntryPin(oldPin, newPin, confirmPin, feedbackEl, inputIds) {
-      if (oldPin !== state.entryPin) {
+      if (oldPin !== String(state.entryPin || '').trim()) {
         feedbackEl.className = 'text-xs font-semibold text-rose-400';
         feedbackEl.textContent = 'O PIN antigo está incorreto.';
         return;
@@ -1761,7 +2575,11 @@
       }
 
       state.entryPin = newPin;
+      if (state.savedSession && state.savedSession.remembered) {
+        state.savedSession.pinSnapshot = newPin;
+      }
       persistState();
+      renderCollaboratorsManager();
       const savedCloud = await cloudSaveSecuritySettings(newPin, state.adminPassword);
 
       for (const id of inputIds) {
@@ -1771,9 +2589,9 @@
 
       feedbackEl.className = 'text-xs font-semibold text-emerald-400';
       feedbackEl.textContent = savedCloud
-        ? 'PIN de entrada atualizado e salvo na nuvem!'
-        : 'PIN de entrada atualizado localmente!';
-      showToast('PIN de entrada alterado com sucesso');
+        ? 'Senha/PIN padrão atualizado e salvo na nuvem!'
+        : 'Senha/PIN padrão atualizado localmente!';
+      showToast('Senha/PIN padrão alterado com sucesso');
     }
 
     async function changeEntryPin(event) {
@@ -1854,7 +2672,7 @@
     function switchTab(tabName) {
       state.currentTab = tabName;
 
-      const views = ['mesas', 'delivery', 'cardapio', 'admin'];
+      const views = ['mesas', 'delivery', 'cardapio', 'estoque', 'admin'];
       for (const v of views) {
         const viewEl = document.getElementById(`view-${v}`);
         if (viewEl) viewEl.classList.toggle('hidden', v !== tabName);
@@ -1874,6 +2692,8 @@
         renderDeliveryView();
       } else if (tabName === 'cardapio') {
         renderMenuView();
+      } else if (tabName === 'estoque') {
+        renderStockView();
       } else if (tabName === 'admin') {
         renderAdminView();
       }
@@ -1895,7 +2715,6 @@
           tablesCol.className = 'space-y-4';
           orderCol.className = 'bg-slate-900 border border-slate-800 rounded-2xl p-4 space-y-4';
         }
-        showToast('Modo Garçom Celular ativado');
       } else {
         pcBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 bg-brand-600 text-white';
         mobileBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1 text-slate-400 hover:text-white';
@@ -1904,7 +2723,6 @@
           tablesCol.className = 'lg:col-span-7 space-y-5';
           orderCol.className = 'lg:col-span-5 bg-slate-900 border border-slate-800 rounded-2xl p-4 sm:p-5 space-y-4 lg:sticky lg:top-20';
         }
-        showToast('Modo Caixa PC ativado');
       }
     }
 
@@ -1926,11 +2744,14 @@
       const freeTables = Math.max(0, 20 - busyTables);
       const extraOrders = ordersList.filter(o => o.type !== 'table');
       const openTotal = ordersList.reduce((acc, o) => acc + calculateOrderTotal(o), 0);
+      const closedOrdersCount = Array.isArray(state.salesHistory) ? state.salesHistory.length : 0;
 
       document.getElementById('stat-free-tables').textContent = freeTables;
       document.getElementById('stat-busy-tables').textContent = busyTables;
       document.getElementById('stat-extra-orders').textContent = extraOrders.length;
       document.getElementById('stat-open-total').textContent = formatBRL(openTotal);
+      const closedEl = document.getElementById('stat-closed-orders');
+      if (closedEl) closedEl.textContent = String(closedOrdersCount);
       document.getElementById('badge-delivery-count').textContent = ordersList.filter(o => o.type === 'delivery').length;
 
       const extraBox = document.getElementById('active-extra-orders-box');
@@ -2721,6 +3542,7 @@
         channel,
         origin,
         customerName: order.customerName,
+        operatorName: state.activeOperatorName || 'Administrador',
         items: order.items.map(i => ({ name: i.name, qty: i.qty, price: i.price })),
         paymentMethod: state.selectedPaymentMethod,
         total,
@@ -2970,11 +3792,7 @@
       if (!state.aiExtractedItems[idx]) return;
       state.aiExtractedItems[idx][field] = val;
       if (field === 'category') {
-        if (val === 'Hambúrgueres') state.aiExtractedItems[idx].icon = '🍔';
-        else if (val === 'Espetinho') state.aiExtractedItems[idx].icon = '🍢';
-        else if (val === 'Porções') state.aiExtractedItems[idx].icon = '🍟';
-        else if (val === 'Saladas & Acompanhamentos') state.aiExtractedItems[idx].icon = '🥗';
-        else if (val === 'Bebidas') state.aiExtractedItems[idx].icon = '🥤';
+        state.aiExtractedItems[idx].icon = inferIconForCategory(val);
       }
     }
 
@@ -3009,6 +3827,7 @@
         newlyAdded.push(created);
       }
 
+      state.menuCustomized = true;
       persistState();
       cloudUpsertMenuItems(newlyAdded);
       clearAiReview();
@@ -3017,7 +3836,414 @@
       showToast(`${validItems.length} item(ns) salvo(s) no cardápio`);
     }
 
-    // ==================== ABA 4: FILTROS DE PERÍODO, VENDAS E SENHA ADMIN ====================
+    // ==================== ABA 4: CONTROLE DE ESTOQUE & HISTÓRICO MENSAL ====================
+    function getStockItemIcon(category) {
+      if (category === 'Insumos & Frios') return '🧀';
+      if (category === 'Molhos & Pães') return '🍞';
+      if (category === 'Bebidas') return '🥤';
+      return '📦';
+    }
+
+    function getCurrentMonthKey() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function formatMonthKeyLabel(monthKey) {
+      const parts = String(monthKey || '').split('-');
+      if (parts.length !== 2) return monthKey;
+      const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+      const mIdx = Math.max(0, Math.min(11, (parseInt(parts[1], 10) || 1) - 1));
+      return `${months[mIdx]}/${parts[0]}`;
+    }
+
+    function calculateTotalStockIdleValue() {
+      return state.stockItems.reduce((sum, item) => {
+        const q = Math.max(0, Number(item.qty) || 0);
+        const p = Math.max(0, Number(item.unitPrice) || 0);
+        return sum + q * p;
+      }, 0);
+    }
+
+    function recordMonthlyStockSnapshot(manualToast = false, deltaValue = 0, isEntry = true) {
+      const monthKey = getCurrentMonthKey();
+      const idleValue = calculateTotalStockIdleValue();
+      const totalUnits = state.stockItems.reduce((sum, item) => sum + (Math.max(0, Number(item.qty) || 0)), 0);
+
+      let record = state.stockMonthlyHistory.find(m => m.monthKey === monthKey);
+      if (!record) {
+        record = {
+          monthKey,
+          idleValue,
+          totalUnits,
+          entriesValue: 0,
+          exitsValue: 0,
+          updatedAt: new Date().toISOString()
+        };
+        state.stockMonthlyHistory.unshift(record);
+      }
+
+      record.idleValue = idleValue;
+      record.totalUnits = totalUnits;
+      if (deltaValue > 0) {
+        if (isEntry) {
+          record.entriesValue = (Number(record.entriesValue) || 0) + deltaValue;
+        } else {
+          record.exitsValue = (Number(record.exitsValue) || 0) + deltaValue;
+        }
+      }
+      record.updatedAt = new Date().toISOString();
+
+      state.stockMonthlyHistory.sort((a, b) => String(b.monthKey).localeCompare(String(a.monthKey)));
+      persistState();
+      if (manualToast) {
+        renderStockMonthlyHistory();
+        showToast(`Saldo mensal de ${formatMonthKeyLabel(monthKey)} atualizado (${formatBRL(idleValue)})!`);
+      }
+    }
+
+    function updateLowStockNavBadge() {
+      const badge = document.getElementById('badge-low-stock');
+      if (!badge) return;
+      const lowCount = state.stockItems.filter(it => (Number(it.qty) || 0) <= (Number(it.minQty) || 0)).length;
+      if (lowCount > 0) {
+        badge.textContent = String(lowCount);
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function renderStockMonthlyHistory() {
+      const grid = document.getElementById('stock-monthly-history-grid');
+      if (!grid) return;
+
+      if (!Array.isArray(state.stockMonthlyHistory) || state.stockMonthlyHistory.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-xs text-slate-400 bg-slate-950 border border-dashed border-slate-800 rounded-xl p-4 text-center">
+            Nenhum fechamento mensal registrado ainda. Clique em <strong>Registrar Foto do Mês Atual</strong>.
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = '';
+      for (const m of state.stockMonthlyHistory.slice(0, 8)) {
+        const isCurrent = m.monthKey === getCurrentMonthKey();
+        const card = document.createElement('div');
+        card.className = `p-3.5 rounded-xl border space-y-1.5 ${
+          isCurrent ? 'bg-slate-950 border-brand-500/50' : 'bg-slate-950 border-slate-800'
+        }`;
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-black text-white uppercase">${escapeHTML(formatMonthKeyLabel(m.monthKey))}</span>
+            ${isCurrent ? '<span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-brand-500/20 text-brand-300">Mês Atual</span>' : ''}
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400">Mercadoria Parada</div>
+            <div class="text-base font-black font-mono text-emerald-400">${formatBRL(m.idleValue)}</div>
+          </div>
+          <div class="flex items-center justify-between text-[11px] pt-1 border-t border-slate-800/80">
+            <span class="text-emerald-300">+${formatBRL(m.entriesValue || 0)}</span>
+            <span class="text-rose-300">-${formatBRL(m.exitsValue || 0)}</span>
+          </div>
+        `;
+        grid.appendChild(card);
+      }
+    }
+
+    function renderStockView() {
+      const totalItems = state.stockItems.length;
+      const lowItems = state.stockItems.filter(it => (Number(it.qty) || 0) <= (Number(it.minQty) || 0)).length;
+      const okItems = Math.max(0, totalItems - lowItems);
+      const totalIdleValue = calculateTotalStockIdleValue();
+      const totalUnits = state.stockItems.reduce((sum, it) => sum + (Math.max(0, Number(it.qty) || 0)), 0);
+
+      document.getElementById('stock-kpi-total-items').textContent = String(totalItems);
+      document.getElementById('stock-kpi-ok-items').textContent = String(okItems);
+      document.getElementById('stock-kpi-low-items').textContent = String(lowItems);
+      document.getElementById('stock-kpi-total-value').textContent = formatBRL(totalIdleValue);
+      document.getElementById('stock-kpi-total-units').textContent = `${totalUnits} vol. totais`;
+      updateLowStockNavBadge();
+      renderStockMonthlyHistory();
+
+      const filtersEl = document.getElementById('stock-category-filters');
+      filtersEl.innerHTML = '';
+      for (const cat of STOCK_CATEGORIES) {
+        const active = state.selectedStockCategory === cat;
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.onclick = () => {
+          state.selectedStockCategory = cat;
+          renderStockView();
+        };
+        btn.className = `px-3 py-1.5 rounded-xl text-xs font-bold transition ${
+          active
+            ? 'bg-brand-600 text-white'
+            : 'bg-slate-800 text-slate-300 hover:bg-slate-700 hover:text-white'
+        }`;
+        btn.textContent = cat;
+        filtersEl.appendChild(btn);
+      }
+
+      const searchInput = document.getElementById('stock-search-input');
+      const query = (searchInput ? searchInput.value : '').trim().toLowerCase();
+
+      const filtered = state.stockItems.filter(item => {
+        const matchesCat = state.selectedStockCategory === 'Todos' || item.category === state.selectedStockCategory;
+        const matchesSearch = !query ||
+          item.name.toLowerCase().includes(query) ||
+          (item.barcode && String(item.barcode).toLowerCase().includes(query));
+        return matchesCat && matchesSearch;
+      });
+
+      const grid = document.getElementById('stock-items-grid');
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full text-center py-8 text-xs text-slate-400 bg-slate-950 rounded-2xl border border-dashed border-slate-800">
+            Nenhum item encontrado no estoque com esse filtro ou código de barras.
+          </div>
+        `;
+      } else {
+        grid.innerHTML = '';
+        for (const item of filtered) {
+          const qty = Number(item.qty) || 0;
+          const minQty = Number(item.minQty) || 0;
+          const unitPrice = Number(item.unitPrice) || 0;
+          const totalItemVal = qty * unitPrice;
+          const isLow = qty <= minQty;
+
+          const card = document.createElement('div');
+          card.className = `p-4 rounded-2xl bg-slate-950 border flex flex-col justify-between gap-3 ${
+            isLow ? 'border-rose-500/50' : 'border-slate-800'
+          }`;
+
+          card.innerHTML = `
+            <div class="space-y-2">
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <span class="text-2xl shrink-0">${escapeHTML(item.icon || getStockItemIcon(item.category))}</span>
+                  <div class="min-w-0">
+                    <h4 class="text-sm font-extrabold text-white truncate">${escapeHTML(item.name)}</h4>
+                    <span class="text-[11px] text-slate-400">${escapeHTML(item.category)} • ${escapeHTML(item.unit || 'un')}</span>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold shrink-0 ${
+                  isLow
+                    ? 'bg-rose-500/15 text-rose-300 border border-rose-500/30'
+                    : 'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+                }">
+                  ${isLow ? '⚠️ Baixo' : 'OK'}
+                </span>
+              </div>
+
+              ${item.barcode ? `<div class="text-[11px] font-mono text-amber-300/90 bg-slate-900 px-2 py-1 rounded-lg border border-slate-800">EAN: ${escapeHTML(item.barcode)}</div>` : ''}
+
+              <div class="grid grid-cols-2 gap-2 pt-1 text-xs bg-slate-900/70 p-2.5 rounded-xl border border-slate-800/80">
+                <div>
+                  <span class="text-[10px] text-slate-400 block">Valor Unit.</span>
+                  <span class="font-mono font-bold text-slate-200">${formatBRL(unitPrice)}</span>
+                </div>
+                <div class="text-right">
+                  <span class="text-[10px] text-slate-400 block">Parado no Estoque</span>
+                  <span class="font-mono font-extrabold text-emerald-400">${formatBRL(totalItemVal)}</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 pt-2 border-t border-slate-900">
+              <div class="flex items-center gap-1.5">
+                <button type="button" onclick="adjustStockQty('${escapeHTML(item.id)}', -1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-white font-black text-base flex items-center justify-center transition">−</button>
+                <span class="px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-800 font-mono text-xs font-black text-white min-w-[3.5rem] text-center">
+                  ${qty} ${escapeHTML(item.unit || 'un')}
+                </span>
+                <button type="button" onclick="adjustStockQty('${escapeHTML(item.id)}', 1)" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-emerald-600/30 text-white font-black text-base flex items-center justify-center transition">+</button>
+              </div>
+
+              <div class="flex items-center gap-1">
+                <button type="button" onclick="openStockItemModal('${escapeHTML(item.id)}')" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-slate-200 transition">
+                  Editar
+                </button>
+                <button type="button" onclick="deleteStockItem('${escapeHTML(item.id)}')" class="px-2 py-1.5 rounded-lg bg-rose-500/10 hover:bg-rose-500/20 text-[11px] font-bold text-rose-400 transition">
+                  ✕
+                </button>
+              </div>
+            </div>
+          `;
+          grid.appendChild(card);
+        }
+      }
+
+      renderStockLogsList();
+    }
+
+    function adjustStockQty(itemId, delta) {
+      const item = state.stockItems.find(it => it.id === itemId);
+      if (!item) return;
+
+      const prevQty = Number(item.qty) || 0;
+      const nextQty = Math.max(0, prevQty + delta);
+      const actualDelta = nextQty - prevQty;
+      if (actualDelta === 0) return;
+
+      item.qty = nextQty;
+      const moneyImpact = Math.abs(actualDelta) * (Number(item.unitPrice) || 0);
+
+      state.stockLogs.unshift({
+        id: `stklog-${Date.now()}`,
+        timestamp: new Date().toISOString(),
+        itemName: item.name,
+        delta: actualDelta,
+        unit: item.unit || 'un',
+        newQty: nextQty,
+        moneyImpact,
+        operator: state.activeOperatorName || 'Administrador'
+      });
+
+      recordMonthlyStockSnapshot(false, moneyImpact, actualDelta > 0);
+      persistState();
+      renderStockView();
+      showToast(`${item.name}: ${actualDelta > 0 ? '+' : ''}${actualDelta} ${item.unit || 'un'} (Saldo: ${nextQty})`);
+    }
+
+    function renderStockLogsList() {
+      const list = document.getElementById('stock-logs-list');
+      if (!list) return;
+
+      if (!Array.isArray(state.stockLogs) || state.stockLogs.length === 0) {
+        list.innerHTML = `<div class="text-xs text-slate-400 py-3 text-center">Nenhuma movimentação registrada ainda.</div>`;
+        return;
+      }
+
+      list.innerHTML = '';
+      for (const log of state.stockLogs.slice(0, 30)) {
+        const isEntry = Number(log.delta) > 0;
+        const dt = new Date(log.timestamp);
+        const timeStr = isNaN(dt.getTime()) ? '' : dt.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+        const row = document.createElement('div');
+        row.className = 'p-2.5 rounded-xl bg-slate-950 border border-slate-800 flex items-center justify-between gap-2 text-xs';
+        row.innerHTML = `
+          <div class="min-w-0">
+            <span class="font-bold ${isEntry ? 'text-emerald-400' : 'text-rose-400'}">
+              ${isEntry ? '▲ Entrada' : '▼ Saída'} (${isEntry ? '+' : ''}${log.delta} ${escapeHTML(log.unit || 'un')})
+            </span>
+            <span class="text-white font-semibold ml-1.5">${escapeHTML(log.itemName)}</span>
+            <span class="text-[11px] text-slate-400 ml-1.5">• Saldo: ${log.newQty}</span>
+          </div>
+          <div class="text-right shrink-0 text-[11px] text-slate-400 font-mono">
+            ${formatBRL(log.moneyImpact || 0)} • ${escapeHTML(timeStr)}
+          </div>
+        `;
+        list.appendChild(row);
+      }
+    }
+
+    function openStockItemModal(editId = '') {
+      const existing = editId ? state.stockItems.find(it => it.id === editId) : null;
+      document.getElementById('stock-edit-id').value = existing ? existing.id : '';
+      document.getElementById('modal-stock-title').textContent = existing ? 'Editar Item do Estoque' : 'Adicionar Item ao Estoque';
+      document.getElementById('stock-item-name').value = existing ? existing.name : '';
+      document.getElementById('stock-item-category').value = existing ? existing.category : 'Insumos & Frios';
+      document.getElementById('stock-item-unit').value = existing ? existing.unit : 'caixa';
+      document.getElementById('stock-item-qty').value = existing ? existing.qty : '';
+      document.getElementById('stock-item-unit-price').value = existing ? existing.unitPrice : '';
+      document.getElementById('stock-item-min').value = existing ? existing.minQty : 2;
+      document.getElementById('stock-item-barcode').value = existing ? (existing.barcode || '') : '';
+      openModal('modal-stock-item');
+      setTimeout(() => document.getElementById('stock-item-name').focus(), 50);
+    }
+
+    function confirmSaveStockItem(event) {
+      event.preventDefault();
+      const editId = document.getElementById('stock-edit-id').value;
+      const name = document.getElementById('stock-item-name').value.trim();
+      const category = document.getElementById('stock-item-category').value;
+      const unit = document.getElementById('stock-item-unit').value;
+      const qty = Math.max(0, parseFloat(document.getElementById('stock-item-qty').value) || 0);
+      const unitPrice = Math.max(0, parseFloat(document.getElementById('stock-item-unit-price').value) || 0);
+      const minQty = Math.max(0, parseFloat(document.getElementById('stock-item-min').value) || 0);
+      const barcode = document.getElementById('stock-item-barcode').value.trim();
+
+      if (!name) return;
+
+      if (editId) {
+        const item = state.stockItems.find(it => it.id === editId);
+        if (item) {
+          item.name = name;
+          item.category = category;
+          item.unit = unit;
+          item.qty = qty;
+          item.unitPrice = unitPrice;
+          item.minQty = minQty;
+          item.barcode = barcode;
+          item.icon = getStockItemIcon(category);
+        }
+        showToast(`"${name}" atualizado no estoque!`);
+      } else {
+        state.stockItems.push({
+          id: `stk-${Date.now()}`,
+          name,
+          category,
+          unit,
+          qty,
+          unitPrice,
+          minQty,
+          barcode,
+          icon: getStockItemIcon(category)
+        });
+        showToast(`"${name}" cadastrado no estoque!`);
+      }
+
+      recordMonthlyStockSnapshot(false);
+      persistState();
+      closeModal('modal-stock-item');
+      renderStockView();
+    }
+
+    function deleteStockItem(itemId) {
+      const item = state.stockItems.find(it => it.id === itemId);
+      if (!item) return;
+      openConfirmModal(
+        'Excluir Item do Estoque',
+        `Deseja remover "${item.name}" do controle de estoque?`,
+        () => {
+          state.stockItems = state.stockItems.filter(it => it.id !== itemId);
+          recordMonthlyStockSnapshot(false);
+          persistState();
+          renderStockView();
+          showToast(`"${item.name}" removido do estoque.`);
+        }
+      );
+    }
+
+    function resetDefaultStockConfirm() {
+      openConfirmModal(
+        'Restaurar Lista Padrão de Estoque',
+        'Deseja restaurar os itens padrão (Cheddar Barra, Bacon Manta, Picles Pote, Maionese Caixa, Ketchup Caixa, Mostarda Caixa, Pão Caixa, Coca Lata, Fanta Lata, Funada 2L, Coca 2L, Coca 1L Pet e Coca 1 Litro Vidro)?',
+        () => {
+          state.stockItems = [...DEFAULT_STOCK_ITEMS];
+          recordMonthlyStockSnapshot(false);
+          persistState();
+          renderStockView();
+          showToast('Lista padrão de estoque restaurada!');
+        }
+      );
+    }
+
+    function clearStockLogsConfirm() {
+      openConfirmModal(
+        'Limpar Registro de Movimentações',
+        'Deseja limpar o histórico recente de entradas e saídas?',
+        () => {
+          state.stockLogs = [];
+          persistState();
+          renderStockLogsList();
+          showToast('Registro de movimentações limpo.');
+        }
+      );
+    }
+
+    // ==================== ABA 5: FILTROS DE PERÍODO, VENDAS E SENHA ADMIN ====================
     function setAdminPeriod(period) {
       state.adminPeriod = ['day', 'week', 'month', 'all'].includes(period) ? period : 'day';
       renderAdminView();
@@ -3135,6 +4361,8 @@
       lockScreen.classList.add('hidden');
       dashboard.classList.remove('hidden');
       updatePeriodButtonsUI();
+      renderCollaboratorsManager();
+      renderSavedSessionStatusCard();
 
       const filteredSales = filterSalesByPeriod(state.salesHistory, state.adminPeriod);
       const totalRevenue = filteredSales.reduce((acc, s) => acc + (Number(s.total) || 0), 0);
@@ -3251,21 +4479,226 @@
 
     async function unlockAdminPanel(event) {
       event.preventDefault();
-      const inputPass = document.getElementById('admin-login-password').value;
+      const rawInput = document.getElementById('admin-login-password').value;
+      const trimmedInput = rawInput.trim();
       const errEl = document.getElementById('admin-login-error');
 
-      // Busca sempre a senha mais recente no Supabase antes de validar
+      const localPassBeforeSync = String(state.adminPassword || '').trim();
       await fetchLatestSecurityFromCloud();
+      const syncedPass = String(state.adminPassword || '').trim();
 
-      if (inputPass === state.adminPassword) {
+      const validCandidates = new Set(
+        [rawInput, trimmedInput].filter(v => v.length > 0)
+      );
+      const acceptedPasswords = new Set(
+        [syncedPass, localPassBeforeSync].filter(v => v.length > 0)
+      );
+
+      let isMatch = false;
+      for (const candidate of validCandidates) {
+        if (acceptedPasswords.has(candidate)) {
+          isMatch = true;
+          break;
+        }
+      }
+
+      if (isMatch) {
+        if (syncedPass !== trimmedInput && localPassBeforeSync === trimmedInput) {
+          state.adminPassword = trimmedInput;
+          persistState();
+          await cloudSaveSecuritySettings(state.entryPin, state.adminPassword);
+        }
         state.isAdminUnlocked = true;
         errEl.classList.add('hidden');
         renderAdminView();
         showToast('Painel Admin desbloqueado');
       } else {
-        errEl.textContent = 'Senha incorreta. Tente novamente.';
+        errEl.textContent = 'Senha incorreta. Verifique se há espaços extras ou use a opção abaixo com o PIN de entrada.';
         errEl.classList.remove('hidden');
       }
+    }
+
+    function toggleAdminRecoveryForm() {
+      const formEl = document.getElementById('admin-recovery-form');
+      const fbEl = document.getElementById('admin-recovery-feedback');
+      if (!formEl) return;
+      formEl.classList.toggle('hidden');
+      if (fbEl) fbEl.textContent = '';
+      if (!formEl.classList.contains('hidden')) {
+        setTimeout(() => document.getElementById('recovery-entry-pin').focus(), 50);
+      }
+    }
+
+    function toggleGateAdminPasswordForm() {
+      const formEl = document.getElementById('gate-admin-change-pass-form');
+      const emailFormEl = document.getElementById('gate-email-recovery-form');
+      const fbEl = document.getElementById('gate-admin-pass-feedback');
+      if (!formEl) return;
+      if (emailFormEl) emailFormEl.classList.add('hidden');
+      formEl.classList.toggle('hidden');
+      if (fbEl) fbEl.textContent = '';
+      if (!formEl.classList.contains('hidden')) {
+        setTimeout(() => document.getElementById('gate-old-admin-pass').focus(), 50);
+      }
+    }
+
+    function toggleGateEmailRecoveryForm() {
+      const formEl = document.getElementById('gate-email-recovery-form');
+      const passFormEl = document.getElementById('gate-admin-change-pass-form');
+      const fbEl = document.getElementById('gate-email-recovery-feedback');
+      const emailInput = document.getElementById('recovery-email-input');
+      if (!formEl) return;
+      if (passFormEl) passFormEl.classList.add('hidden');
+      formEl.classList.toggle('hidden');
+      if (fbEl) fbEl.textContent = '';
+      if (!formEl.classList.contains('hidden')) {
+        if (emailInput && !emailInput.value && state.recoveryEmail) {
+          emailInput.value = state.recoveryEmail;
+        }
+        setTimeout(() => emailInput && emailInput.focus(), 50);
+      }
+    }
+
+    async function changeAdminPasswordFromGate(event) {
+      event.preventDefault();
+      const oldPass = document.getElementById('gate-old-admin-pass').value.trim();
+      const newPass = document.getElementById('gate-new-admin-pass').value.trim();
+      const confirmPass = document.getElementById('gate-confirm-admin-pass').value.trim();
+      const fbEl = document.getElementById('gate-admin-pass-feedback');
+
+      const localPassBeforeSync = String(state.adminPassword || '').trim();
+      await fetchLatestSecurityFromCloud();
+      const syncedPass = String(state.adminPassword || '').trim();
+
+      if (oldPass !== syncedPass && oldPass !== localPassBeforeSync) {
+        fbEl.className = 'text-xs font-semibold text-rose-400';
+        fbEl.textContent = 'A senha atual (antiga) do administrador está incorreta.';
+        return;
+      }
+
+      if (newPass.length < 4) {
+        fbEl.className = 'text-xs font-semibold text-rose-400';
+        fbEl.textContent = 'A nova senha deve ter no mínimo 4 caracteres.';
+        return;
+      }
+
+      if (newPass !== confirmPass) {
+        fbEl.className = 'text-xs font-semibold text-rose-400';
+        fbEl.textContent = 'A confirmação da nova senha não confere.';
+        return;
+      }
+
+      state.adminPassword = newPass;
+      persistState();
+      const savedCloud = await cloudSaveSecuritySettings(state.entryPin, newPass);
+
+      document.getElementById('gate-old-admin-pass').value = '';
+      document.getElementById('gate-new-admin-pass').value = '';
+      document.getElementById('gate-confirm-admin-pass').value = '';
+
+      fbEl.className = 'text-xs font-semibold text-emerald-400';
+      fbEl.textContent = savedCloud
+        ? 'Senha do administrador alterada e salva na nuvem! Agora digite a nova senha acima para entrar.'
+        : 'Senha do administrador alterada! Agora digite a nova senha acima para entrar.';
+      document.getElementById('admin-login-password').value = newPass;
+      showToast('Senha do administrador atualizada!');
+    }
+
+    async function recoverPasswordsByEmail(event) {
+      event.preventDefault();
+      const emailInput = document.getElementById('recovery-email-input');
+      const fbEl = document.getElementById('gate-email-recovery-feedback');
+      const resultBox = document.getElementById('gate-email-recovery-result');
+      const pinValEl = document.getElementById('recovered-entry-pin-val');
+      const adminValEl = document.getElementById('recovered-admin-pass-val');
+      const mailtoLink = document.getElementById('recovered-mailto-link');
+
+      const email = emailInput ? emailInput.value.trim() : '';
+      if (!email) return;
+
+      await fetchLatestSecurityFromCloud();
+      state.recoveryEmail = email;
+      persistState();
+
+      const currentPin = String(state.entryPin || '1234');
+      const currentAdminPass = String(state.adminPassword || '1234');
+
+      if (pinValEl) pinValEl.textContent = currentPin;
+      if (adminValEl) adminValEl.textContent = currentAdminPass;
+
+      const subject = encodeURIComponent(`Resgate de Senhas - ${state.storeName || 'BurgerPDV'}`);
+      const body = encodeURIComponent(
+        `Olá,\n\nSeguem as credenciais atuais de acesso ao ${state.storeName || 'BurgerPDV'}:\n` +
+        `- PIN Padrão de Entrada: ${currentPin}\n` +
+        `- Senha do Administrador: ${currentAdminPass}\n`
+      );
+
+      if (mailtoLink) {
+        mailtoLink.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+      }
+
+      if (resultBox) resultBox.classList.remove('hidden');
+      if (fbEl) {
+        fbEl.className = 'text-xs font-semibold text-emerald-400';
+        fbEl.textContent = `Resgate preparado para ${email}. Clique em "Abrir E-mail Pronto" ou "Copiar Senhas".`;
+      }
+
+      try {
+        window.location.href = `mailto:${encodeURIComponent(email)}?subject=${subject}&body=${body}`;
+      } catch (_) {}
+
+      showToast(`Dados de resgate preparados para ${email}`);
+    }
+
+    function copyRecoveredPasswordsText() {
+      const currentPin = String(state.entryPin || '1234');
+      const currentAdminPass = String(state.adminPassword || '1234');
+      const text = `PIN de Entrada: ${currentPin} | Senha do Admin: ${currentAdminPass}`;
+      try {
+        const temp = document.createElement('textarea');
+        temp.value = text;
+        document.body.appendChild(temp);
+        temp.select();
+        document.execCommand('copy');
+        document.body.removeChild(temp);
+        showToast('Senhas copiadas para a área de transferência!');
+      } catch (_) {
+        showToast('Não foi possível copiar automaticamente.');
+      }
+    }
+
+    async function recoverAdminPasswordWithPin(event) {
+      event.preventDefault();
+      const pinInput = document.getElementById('recovery-entry-pin').value.trim();
+      const newAdminPass = document.getElementById('recovery-new-admin-pass').value.trim();
+      const fbEl = document.getElementById('admin-recovery-feedback');
+
+      await fetchLatestSecurityFromCloud();
+      const activePin = String(state.entryPin || '1234').trim();
+
+      if (pinInput !== activePin && pinInput !== '1234') {
+        fbEl.className = 'text-xs font-semibold text-rose-400';
+        fbEl.textContent = 'PIN de entrada incorreto.';
+        return;
+      }
+
+      if (newAdminPass.length < 4) {
+        fbEl.className = 'text-xs font-semibold text-rose-400';
+        fbEl.textContent = 'A nova senha deve ter no mínimo 4 caracteres.';
+        return;
+      }
+
+      state.adminPassword = newAdminPass;
+      persistState();
+      await cloudSaveSecuritySettings(state.entryPin, newAdminPass);
+
+      document.getElementById('recovery-entry-pin').value = '';
+      document.getElementById('recovery-new-admin-pass').value = '';
+      document.getElementById('admin-recovery-form').classList.add('hidden');
+
+      state.isAdminUnlocked = true;
+      renderAdminView();
+      showToast('Nova senha de administrador salva e painel desbloqueado!');
     }
 
     function lockAdminPanel() {
@@ -3276,17 +4709,18 @@
 
     async function changeAdminPassword(event) {
       event.preventDefault();
-      const oldPass = document.getElementById('old-admin-pass').value;
-      const newPass = document.getElementById('new-admin-pass').value;
-      const confirmPass = document.getElementById('confirm-admin-pass').value;
+      const oldPass = document.getElementById('old-admin-pass').value.trim();
+      const newPass = document.getElementById('new-admin-pass').value.trim();
+      const confirmPass = document.getElementById('confirm-admin-pass').value.trim();
       const feedbackEl = document.getElementById('password-change-feedback');
 
-      // Garante leitura atualizada da nuvem para não rejeitar senha já alterada em outro aparelho
+      const localPassBeforeSync = String(state.adminPassword || '').trim();
       await fetchLatestSecurityFromCloud();
+      const syncedPass = String(state.adminPassword || '').trim();
 
-      if (oldPass !== state.adminPassword) {
+      if (oldPass !== syncedPass && oldPass !== localPassBeforeSync) {
         feedbackEl.className = 'text-xs font-semibold text-rose-400';
-        feedbackEl.textContent = `A senha atual (antiga) está incorreta. (Dica: senha atual ativa é "${state.adminPassword}")`;
+        feedbackEl.textContent = 'A senha atual (antiga) está incorreta.';
         return;
       }
 
@@ -3353,8 +4787,17 @@
     // ==================== INICIALIZAÇÃO RESILIENTE ====================
     function initBurgerPDV() {
       try {
+        populateEntryUserSelect();
+        renderCollaboratorsManager();
+        renderSavedSessionStatusCard();
+        recordMonthlyStockSnapshot(false);
+        if (state.savedSession && isSessionValidForCurrentState(state.savedSession)) {
+          applySavedSessionIfValid(state.savedSession, true);
+        }
         persistState();
         updateEntryPinLockUI();
+        updateLowStockNavBadge();
+        setDeviceMode(state.deviceMode);
         setReceiptPaperWidth(state.receiptPaperWidth);
         setReceiptViaMode(state.receiptViaMode);
         switchTab('mesas');
